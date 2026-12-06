@@ -1,418 +1,615 @@
-# 狐狸的圣诞房间，运行后生成背景和预览图。
+# 房间底图绘制模块，按墙面，雪窗，家具，树桩和暖光拆成独立函数。
 from PIL import Image
-import math
-W, H = 120, 90
-def hx(c): return tuple(int(c[i:i + 2], 16) for i in (1, 3, 5))
-img = Image.new('RGB', (W, H)); px = img.load()
-def dot(x, y, c):
-    if 0 <= x < W and 0 <= y < H: px[x, y] = hx(c) if isinstance(c, str) else c
-def rect(x0, y0, x1, y1, c):
-    for y in range(y0, y1):
-        for x in range(x0, x1): dot(x, y, c)
-def shade(x0, y0, x1, y1, k):
-    for y in range(max(0, y0), min(H, y1)):
-        for x in range(max(0, x0), min(W, x1)): px[x, y] = tuple(int(v * k) for v in px[x, y])
-def lt(c, d): return tuple(max(0, min(255, v + d)) for v in hx(c))
-
-# 竖木板墙面。
-for y in range(58):
-    for x in range(W):
-        p, k = divmod(x, 8)
-        c = ['#6B4630', '#654229'][p % 2]
-        if k == 0: c = '#3E2618'
-        elif k == 1: c = '#7E5438' if p % 2 == 0 else '#76503A'
-        elif k == 7: c = '#56361F'
-        dot(x, y, c)
-rect(0, 58, W, 61, '#4A2C1A'); rect(0, 58, W, 59, '#5E3A24'); rect(0, 61, W, 63, '#3A2314')
-
-# 木地板。
-for y in range(63, H):
-    row = (y - 63) // 7
-    for x in range(W):
-        c = '#7E5236' if row % 2 else '#764C31'
-        if (y - 63) % 7 == 1 and 20 < x < 100: c = '#875A3C' if row % 2 else '#7F5538'
-        if (y - 63) % 7 == 0 or (x + row * 17) % 41 == 0: c = '#5A3822'
-        dot(x, y, c)
-
-# 左边的雪窗。
-FX0, FY0, FX1, FY1 = 6, 8, 40, 41
-GX0, GY0, GX1, GY1 = 8, 10, 38, 39
-MX = 23
-rect(FX0, FY0, FX1, FY1, '#3A2416')
-a, b = hx('#0C1232'), hx('#2A3866')
-for y in range(GY0, GY1):
-    t = (y - GY0) / (GY1 - GY0 - 1)
-    rect(GX0, y, GX1, y + 1, tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3)))
-for (x, y) in ((11, 12), (18, 16), (29, 13), (14, 19), (35, 20)): dot(x, y, '#FFF4D0')
-for y in range(12, 18):
-    for x in range(30, 36):
-        if (x - 32.5) ** 2 + (y - 14.5) ** 2 <= 6: dot(x, y, '#F6EABE')
-dot(33, 13, '#E2D29E')
-for x in range(GX0, GX1):
-    top = 28 - int(5 * max(0, 1 - abs(x - 14) / 7)) - int(3 * max(0, 1 - abs(x - 31) / 6))
-    for y in range(top, GY1): dot(x, y, '#4A5482' if y < top + 2 else '#363E6C')
-for tx, ty, n in ((12, 24, 4), (25, 27, 3), (34, 23, 5)):
-    for k in range(n):
-        y0 = ty + k * 3
-        for dy in range(4):
-            for x in range(max(GX0, tx - k - dy), min(GX1, tx + k + dy + 1)):
-                if GY0 <= y0 + dy < GY1: dot(x, y0 + dy, '#122028')
-        if GX0 <= tx - k - 1 < GX1 and GY0 <= y0 + 2 < GY1: dot(tx - k - 1, y0 + 2, '#8A94BC')
-        if GX0 <= tx - k - 2 < GX1 and GY0 <= y0 + 3 < GY1: dot(tx - k - 2, y0 + 3, '#8A94BC')
-    dot(tx, ty, '#8A94BC')
-for x in range(GX0, GX1):
-    top = 35 + (1 if (x // 5) % 2 else 0)
-    for y in range(top, GY1): dot(x, y, '#9AA4CC' if y == top else '#6E7AA6')
-for (x, y) in ((10, 15), (16, 23), (27, 18), (36, 27), (20, 31), (31, 33), (13, 30)): dot(x, y, '#F4F6FF')
-rect(MX - 1, GY0, MX + 1, GY1, '#5A3822'); rect(GX0, 23, GX1, 25, '#5A3822')
-rect(FX0, FY0, FX1, FY0 + 2, '#6A4228'); rect(FX0, FY0, FX0 + 2, FY1, '#5E3A24'); rect(FX1 - 2, FY0, FX1, FY1, '#3A2416')
-for (cx, cy, sx, sy) in ((GX0, GY0, 1, 1), (GX1 - 1, GY0, -1, 1), (GX0, GY1 - 1, 1, -1), (GX1 - 1, GY1 - 1, -1, -1)):
-    for i in range(4):
-        for j in range(4 - i):
-            if (i + j) % 2 == 0 or i == 0 or j == 0:
-                p = px[cx + sx * i, cy + sy * j]
-                px[cx + sx * i, cy + sy * j] = tuple(int(v + (236 - v) * (0.7 - 0.15 * (i + j))) for v in p)
-# 窗台中间留空，左边放松果和红果，右边放小雪球。
-rect(4, 41, 42, 44, '#9E6C45'); rect(4, 41, 42, 42, '#B47C50'); rect(4, 43, 42, 44, '#5E3A22')
-# 冬青叶，松果和红果。
-for x in range(9, 15):
-    dot(x, 40, '#2E6A3E' if x % 2 else '#428452')
-dot(10, 39, '#C24246'); dot(14, 39, '#C24246')
-rect(11, 39, 13, 41, '#7A4E2E'); dot(11, 39, '#A8744A')
-# 迷你圣诞水晶雪球。
-rect(31, 40, 36, 41, '#6E4226'); rect(32, 39, 35, 40, '#8A5634')
-for (x, y, c) in (
-    (32, 35, '#9EC0DC'), (33, 35, '#B8D4EA'), (34, 35, '#9EC0DC'),
-    (31, 36, '#8CB0CE'), (32, 36, '#D8EAF6'), (33, 36, '#3A7C4C'), (34, 36, '#B8D4EA'), (35, 36, '#8CB0CE'),
-    (31, 37, '#8CB0CE'), (32, 37, '#3A7C4C'), (33, 37, '#4C925C'), (34, 37, '#3A7C4C'), (35, 37, '#8CB0CE'),
-    (31, 38, '#B8D4EA'), (32, 38, '#EAEFF5'), (33, 38, '#FFFFFF'), (34, 38, '#EAEFF5'), (35, 38, '#B8D4EA'),
-):
-    dot(x, y, c)
-dot(32, 36, '#FFFFFF')  # 玻璃高光。
-
-# 暖砖红针织窗帘和松枝横杆。
-KNIT = ['#B44E44', '#9E4038', '#C45E52', '#8A342E', '#AA483E']
-for side in (0, 1):
-    for y in range(7, 47):
-        w = 5 if y < 22 else max(3, 5 - (y - 22) // 6)
-        if y > 39: w = min(6, w + (y - 39) // 2)
-        for k in range(w):
-            x = 2 + k if side == 0 else 44 - k
-            c = KNIT[k % 5]
-            if (y + (x % 2)) % 2 == 0 and k % 5 != 3: c = tuple(int(v * 0.95) for v in hx(c))
-            dot(x, y, c)
-        if y == 46:
-            for k in range(0, w, 2):
-                x = 2 + k if side == 0 else 44 - k
-                dot(x, 47, '#E8C678'); dot(x, 48, '#B8903E')
-    tx = 4 if side == 0 else 42
-    rect(tx - 1, 22, tx + 2, 24, '#E8C678'); dot(tx, 24, '#D4A84E'); dot(tx + (1 if side else -1), 25, '#F4E4C8')
-rect(1, 5, 46, 7, '#5A3822'); rect(1, 5, 46, 6, '#7A4E32')
-for x in range(0, 47):
-    for y in ((4, 5, 6) if x % 3 else (5,)): dot(x, y, '#46643A' if (x + y) % 2 else '#5E7E4C')
-    if x % 6 == 3: dot(x, 7, '#F4E6CE')
-    if x % 5 == 1: dot(x, 7, '#FFE6A4')
-
-# 中间的矮柜，上面放姜饼屋，热可可和饼干。
-CX0, CX1, CTOP = 53, 78, 44
-rect(CX0 - 1, CTOP, CX1 + 1, CTOP + 2, '#B47C50'); rect(CX0 - 1, CTOP, CX1 + 1, CTOP + 1, '#CC9466'); rect(CX0 - 1, CTOP + 2, CX1 + 1, CTOP + 3, '#5E3A22')
-rect(CX0, CTOP + 3, CX1, 59, '#9E6C45')
-for dx0 in (CX0 + 1, CX0 + 13):
-    rect(dx0, CTOP + 4, dx0 + 11, 58, '#8A5A38')
-    rect(dx0 + 1, CTOP + 5, dx0 + 10, 57, '#A8744A')
-    rect(dx0 + 1, CTOP + 5, dx0 + 10, CTOP + 6, '#C08A5C'); rect(dx0 + 1, 56, dx0 + 10, 57, '#86563A')
-for kx in (CX0 + 10, CX0 + 14): dot(kx, 51, '#E8C46A'); dot(kx, 52, '#B8902E')
-rect(CX0, 59, CX1, 60, '#5E3A22')
-for lx in (CX0 + 1, CX1 - 3): rect(lx, 60, lx + 2, 62, '#5E3A22')
-# 姜饼屋。
-GH = ['......rr......', '.....rIIr.....', '....rIrrIr....', '...rIrrrrIr...', '..rIrrrrrrIr..', '.rIIIIIIIIIIr.',
-      '..bBBBBBBBBb..', '..bBwyBBywBb..', '..bBwyBBywBb..', '..bBBBddBBBb..', '..bBBBddBBBb..', '..IiIiddIiIi..']
-cols = {'r': '#8E3A2A', 'I': '#F6EEE0', 'B': '#B8743A', 'b': '#8A5226', 'w': '#F6EEE0', 'y': '#FFD86A', 'd': '#6E3A1E', 'i': '#D84A50'}
-for r, row in enumerate(GH):
-    for c, ch in enumerate(row):
-        if ch in cols: dot(CX0 + 1 + c, CTOP - 12 + r, cols[ch])
-for (x, y) in ((CX0 + 6, 36), (CX0 + 9, 35), (CX0 + 4, 37)): dot(x, y, '#D84A50')
-dot(CX0 + 8, 37, '#4A925A')
-# 热可可。
-HX = CX0 + 16
-rect(HX, CTOP - 4, HX + 4, CTOP, '#E8E0D6'); rect(HX, CTOP - 4, HX + 4, CTOP - 3, '#C8BEB0'); rect(HX + 1, CTOP - 4, HX + 3, CTOP - 3, '#6E4026')
-dot(HX + 4, CTOP - 3, '#E8E0D6'); dot(HX + 4, CTOP - 2, '#E8E0D6'); dot(HX + 1, CTOP - 2, '#D24A50'); dot(HX + 2, CTOP - 2, '#D24A50')
-dot(HX + 2, CTOP - 6, '#F2E2D0'); dot(HX + 1, CTOP - 7, '#F2E2D0')
-# 一盘饼干。
-BX = CX0 + 21
-rect(BX, CTOP - 1, BX + 5, CTOP, '#F2ECE4'); dot(BX - 1, CTOP - 1, '#D8D0C4'); dot(BX + 5, CTOP - 1, '#D8D0C4')
-for (x, y) in ((BX + 1, CTOP - 2), (BX + 3, CTOP - 2), (BX + 2, CTOP - 3)):
-    dot(x, y, '#C8884A'); dot(x + 1, y, '#B07038')
-dot(BX + 2, CTOP - 3, '#F6EEE0')
-# 柜子上面的暖木壁架，放小书，星光瓶和迷你圣诞树。
-SX0, SX1, SY = 54, 78, 19
-rect(SX0, SY, SX1, SY + 2, '#9E6A42')
-rect(SX0, SY, SX1, SY + 1, '#BC8658')
-rect(SX0, SY + 2, SX1, SY + 3, '#4E2E1A')
-rect(SX0 + 2, SY + 3, SX0 + 4, SY + 5, '#5E3820')
-rect(SX1 - 4, SY + 3, SX1 - 2, SY + 5, '#5E3820')
-# 三本小书。
-rect(56, SY - 5, 58, SY, '#B84246'); dot(56, SY - 4, '#ECCB72')
-rect(58, SY - 6, 60, SY, '#EFE2CE'); dot(58, SY - 5, '#5278A8')
-rect(60, SY - 4, 62, SY, '#4E7246')
-# 星光瓶。
-rect(64, SY - 5, 68, SY, '#563A28')
-rect(65, SY - 4, 67, SY - 1, '#FFE490'); dot(65, SY - 3, '#FFF8D4')
-rect(65, SY - 6, 67, SY - 5, '#9E6A42')
-# 迷你圣诞树。
-MTREE = ['..Y..', '..G..', '.gGg.', 'gGRGg', '.ooo.', '.oBo.']
-MPAL = {'Y': '#FFE694', 'G': '#5C8252', 'g': '#3C5E38', 'R': '#D2484C', 'o': '#5A341E', 'B': '#A66E44'}
-for r, row in enumerate(MTREE):
-    for c, ch in enumerate(row):
-        if ch != '.': dot(70 + c, SY - 6 + r, MPAL[ch])
-
-# 右边的圣诞树。
-cx = 101
-rect(99, 54, 103, 58, '#5A3822')
-# 木质编织花盆。
-for y in range(57, 64):
-    for x in range(95, 108):
-        if abs(x - cx) <= 6 - (1 if y >= 62 else 0):
-            c = '#8A5A38' if (x + y) % 2 else '#7A4E2E'
-            if y == 57: c = '#A6724A'
-            elif y == 58: c = '#5E3A22'
-            elif y == 63: c = '#5A3822'
-            dot(x, y, c)
-TG = ('#346238', '#467848', '#264C2C', '#2E5832', '#204024')
-tiers = [(14, 22, 5), (19, 30, 8), (25, 38, 11), (32, 46, 13), (40, 55, 15)]
-for (y0, y1, half) in tiers:
-    for y in range(y0, y1):
-        t = (y - y0) / (y1 - y0 - 1)
-        w = int(1 + t * half)
-        for x in range(cx - w, cx + w + 1):
-            d = (x - cx) / max(1, w)
-            c = TG[0]
-            if d < -0.3: c = TG[1]
-            if d > 0.5: c = TG[2]
-            if (x + y * 2) % 7 == 0: c = TG[3]
-            if y == y1 - 1 and (x + y) % 3 == 0: c = TG[4]
-            dot(x, y, c)
-TGH = [hx(c) for c in TG]
-for k in range(5):
-    for x in range(-12, 13):
-        y = 22 + k * 8 + x // 3
-        if 0 <= y < 55 and px[cx + x, y] in TGH: dot(cx + x, y, '#E8C46A' if x % 2 else '#C9A04A')
-balls = [(97, 26, '#C44A3E'), (105, 30, '#ECC66A'), (94, 37, '#F6EAD4'), (102, 40, '#C44A3E'), (109, 44, '#ECC66A'),
-         (91, 49, '#C44A3E'), (99, 50, '#F6EAD4'), (107, 52, '#C44A3E'), (100, 33, '#ECC66A'), (96, 44, '#C44A3E')]
-for (x, y, c) in balls:
-    dot(x, y, c); dot(x + 1, y, c); dot(x, y + 1, c); dot(x + 1, y + 1, tuple(int(v * 0.7) for v in hx(c)))
-    dot(x, y, tuple(min(255, v + 70) for v in hx(c)))
-for (x, y) in ((99, 18), (103, 21), (96, 24), (104, 27), (93, 31), (100, 29), (107, 34), (97, 35), (91, 41), (103, 38),
-               (109, 41), (95, 46), (101, 45), (88, 52), (105, 48), (112, 50), (93, 53), (99, 54)):
-    dot(x, y, '#FFF2C0')
-star = ['..s..', '.sSs.', 'sSSSs', '.sSs.', '.s.s.']
-for r, row in enumerate(star):
-    for c, ch in enumerate(row):
-        if ch != '.': dot(cx - 2 + c, 9 + r, '#FFE888' if ch == 'S' else '#E2B63C')
-def gift(x, y, w, h, body, ribbon):
-    rect(x, y, x + w, y + h, body)
-    rect(x, y, x + w, y + 1, tuple(min(255, v + 30) for v in hx(body)))
-    rect(x + w // 2, y, x + w // 2 + 1, y + h, ribbon); rect(x, y + h // 2, x + w, y + h // 2 + 1, ribbon)
-    dot(x + w // 2 - 1, y - 1, ribbon); dot(x + w // 2 + 1, y - 1, ribbon)
-    dot(x + w // 2 - 2, y - 2, ribbon); dot(x + w // 2 + 2, y - 2, ribbon)
-    rect(x, y + h - 1, x + w, y + h, tuple(int(v * 0.7) for v in hx(body)))
-gift(84, 56, 8, 7, '#B84C42', '#ECCB72')
-gift(91, 59, 6, 4, '#4C7046', '#F4E8D4')
-gift(104, 58, 7, 5, '#5478A4', '#F4E8D4')
-gift(110, 55, 6, 8, '#F4E8D4', '#B84C42')
-
-# 燕麦焦糖地毯。
-nx, ny = 64, 80
-for y in range(ny - 7, ny + 8):
-    for x in range(nx - 19, nx + 20):
-        e = (((x - nx) / 18.5) ** 2 + ((y - ny) / 6.3) ** 2) ** .5
-        if e > 1: continue
-        k = 0 if e > 0.9 else 1 if e > 0.74 else 2 if e > 0.56 else 3 if e > 0.42 else 4
-        c = ['#74462E', '#B8784A', '#F4E4C8', '#C69658', '#F4E4C8'][k]
-        if k == 2 and x % 3 == 0: c = '#E4CFA8'
-        if k == 4 and ((x + y) % 4 == 0): c = '#E4CFA8'
-        dot(x, y, c)
-
-# 左下角的树桩小窝。
-HC, STOP, SBOT = 23, 62, 81
-HW_STUMP = 10.2
-XL, XR = int(round(HC - HW_STUMP)), int(round(HC + HW_STUMP))
-WD = ('#D6A26E', '#C8905E', '#BA8252', '#A46E42', '#8B5834')
-def wood_c(u):
-    if u < 0.18: return WD[0]
-    if u < 0.36: return WD[1]
-    if u > 0.84: return WD[4]
-    if u > 0.68: return WD[3]
-    return WD[2]
-stump_mask = [[False] * W for _ in range(H)]
-for y in range(STOP, SBOT):
-    for x in range(XL, XR + 1):
-        stump_mask[y][x] = True
-        dot(x, y, wood_c((x - XL) / max(1, XR - XL)))
-# 树桩顶面。
-for y in range(STOP - 2, STOP + 3):
-    for x in range(XL - 2, XR + 3):
-        e = ((x - HC) / (HW_STUMP + 0.2)) ** 2 + ((y - STOP) / 2.2) ** 2
-        if e <= 1:
-            stump_mask[y][x] = True
-            dot(x, y, '#E8C692' if e < 0.55 else '#D4AC76')
-# 底部小树根。
-for sgn in (-1, 1):
-    bx = XR if sgn > 0 else XL
-    for k in (1, 2):
-        x = bx + sgn * k
-        for y in range(SBOT - (3 - k), SBOT):
-            stump_mask[y][x] = True
-            dot(x, y, WD[1] if sgn < 0 else WD[4])
-# 树桩外轮廓。
-for y in range(STOP - 3, SBOT + 1):
-    for x in range(XL - 3, XR + 4):
-        if 0 <= x < W and 0 <= y < H and not stump_mask[y][x]:
-            if any(0 <= x + dx < W and 0 <= y + dy < H and stump_mask[y + dy][x + dx]
-                   for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
-                dot(x, y, '#4A2A16')
-# 树洞。
-HY, HRX, HRY = 74, 8.4, 7.0
-for y in range(66, SBOT):
-    for x in range(XL + 1, XR):
-        e = ((x - HC) / HRX) ** 2 + ((y - HY) / HRY) ** 2
-        if e <= 1: dot(x, y, '#3A2316' if e > 0.78 else '#261710')
-        elif e <= 1.22 and y < HY: dot(x, y, '#825230')
-# 洞里的奶白小靠枕。
-PILLOW = ['.WW..', 'WPPW.', 'WPPPW', '.SSW.']
-PPAL = {'W': '#FAF0E0', 'P': '#EFE0C8', 'S': '#D8C4A6'}
-for r, row in enumerate(PILLOW):
-    for c, ch in enumerate(row):
-        if ch != '.': dot(HC - 7 + c, SBOT - 9 + r, PPAL[ch])
-# 留一份空树洞的底图，方便程序直接叠加动画。
-hollow_clean = img.crop((HC - 8, 66, HC + 8, SBOT)).copy()
-# 洞里的狐狸。
-fox = Image.open('fox.png').convert('RGBA').resize((16, 16), Image.NEAREST)
-for y in range(16):
-    for x in range(16):
-        p = fox.getpixel((x, y))
-        X, Y = HC - 8 + x, 66 + y
-        if p[3] > 128: dot(X, Y, p[:3])
-# 树桩顶上的松蔓。
-gmask = [[False] * W for _ in range(H)]
-for x in range(XL - 1, XR + 2):
-    u = (x - XL) / max(1, XR - XL)
-    curve = 1 if abs(x - HC) <= 5 else 0
-    y0 = STOP + curve
-    thick = 2 if (x % 3 == 0) else 3
-    if x <= XL + 1 or x >= XR - 1:
-        thick = 4 if x in (XL, XR) else 3
-    for dy in range(thick):
-        y = y0 + dy
-        gmask[y][x] = True
-        if u < 0.35:
-            c = '#788E5E' if dy == 0 else ('#5E7448' if dy < thick - 1 else '#465836')
-        elif u < 0.72:
-            c = '#667C50' if dy == 0 else ('#4F643D' if dy < thick - 1 else '#3C4E2E')
-        else:
-            c = '#526840' if dy == 0 else ('#405232' if dy < thick - 1 else '#303F26')
-        dot(x, y, c)
-    if XL <= x <= XR and y0 + thick < 66:
-        dot(x, y0 + thick, '#7A4C2C')
-for y in range(STOP, STOP + 6):
-    for x in range(XL - 2, XR + 3):
-        if 0 <= x < W and 0 <= y < H and not gmask[y][x]:
-            if any(0 <= x + dx < W and 0 <= y + dy < H and gmask[y + dy][x + dx]
-                   for dx, dy in ((1, 0), (-1, 0), (0, -1))):
-                if y >= STOP + 1 and (x < XL or x > XR or y == STOP + 1):
-                    dot(x, y, '#4A2A16')
-# 松蔓上的小灯和霜点。
-for (x, y) in ((XL + 1, STOP + 2), (HC - 4, STOP + 2), (HC, STOP + 2), (HC + 4, STOP + 2), (XR - 1, STOP + 2)):
-    dot(x, y, '#FFE89E')
-for (x, y) in ((XL + 3, STOP + 1), (HC - 2, STOP + 1), (HC + 2, STOP + 1), (XR - 2, STOP + 2)):
-    dot(x, y, '#F8EFE0')
-# 左右小树枝和挂饰。
-def twig(pts, leaves):
-    for (x, y) in pts: dot(x, y, '#C8905E'); dot(x, y + 1, '#7A4C2C')
-    for (x, y) in leaves: dot(x, y, '#6C8454'); dot(x + 1, y, '#485C38'); dot(x, y + 1, '#485C38')
-# 右枝和圣诞小袜。
-twig([(XR + 1, 68), (XR + 2, 67), (XR + 3, 66), (XR + 4, 66)], [(XR + 4, 65), (XR + 5, 67)])
-SOCK = ['WW', 'Rr', 'Rr', 'RRW']
-SPAL = {'W': '#F8EFE0', 'R': '#C8484C', 'r': '#9E3238'}
-for r, row in enumerate(SOCK):
-    for c, ch in enumerate(row):
-        dot(XR + 2 + c, 69 + r, SPAL[ch])
-dot(XR + 2, 68, '#4A2A16')
-# 左枝和小金球。
-twig([(XL - 1, 70), (XL - 2, 69), (XL - 3, 68), (XL - 4, 68)], [(XL - 6, 67), (XL - 4, 66)])
-dot(XL - 3, 70, '#4A2A16')
-for (dx, dy, c) in (
-    (0, 0, '#FFF2AE'), (1, 0, '#ECC052'),
-    (0, 1, '#ECC052'), (1, 1, '#C49230'),
-):
-    dot(XL - 3 + dx, 71 + dy, c)
-# 树根旁边的发光蘑菇。
-MUSH_BIG = [
-    '..OO..',
-    '.OYYO.',
-    'OYGGYO',
-    'OGLLGO',
-    '.OSSO.',
-    '..SS..',
-]
-MUSH_SMALL = [
-    '.YY.',
-    'YGGY',
-    'OLLO',
-    '.SS.',
-]
-MPAL = {'O': '#5A3822', 'Y': '#F6CC5E', 'G': '#FFEA96', 'L': '#FFF9D6', 'S': '#F4E4C8'}
-for r, row in enumerate(MUSH_BIG):
-    for c, ch in enumerate(row):
-        if ch != '.': dot(XR + 1 + c, SBOT - 6 + r, MPAL[ch])
-for r, row in enumerate(MUSH_SMALL):
-    for c, ch in enumerate(row):
-        if ch != '.': dot(XR + 6 + c, SBOT - 4 + r, MPAL[ch])
-for r, row in enumerate(MUSH_SMALL):
-    for c, ch in enumerate(row):
-        if ch != '.': dot(XL - 5 + c, SBOT - 4 + r, MPAL[ch])
-# 根部苔藓。
-for (x, y, c) in (
-    (XR, SBOT - 1, '#5A7044'), (XR + 1, SBOT - 1, '#6C8454'), (XR + 2, SBOT - 1, '#485C38'),
-    (XR + 5, SBOT - 1, '#5A7044'), (XR + 6, SBOT - 1, '#485C38'),
-    (XL - 1, SBOT - 1, '#6C8454'), (XL - 2, SBOT - 1, '#5A7044'), (XL - 5, SBOT - 1, '#485C38'),
-):
-    dot(x, y, c)
-rect(XL - 5, SBOT, XR + 10, SBOT + 1, '#4A2A16')
-
-# 地面阴影。
-shade(52, 62, 80, 64, 0.72)
-shade(94, 63, 109, 65, 0.72); shade(84, 63, 116, 64, 0.82)
-shade(7, 81, 44, 83, 0.72)
-
-# 整体暖光，主要来自蘑菇，圣诞树，姜饼屋和雪窗。
 import os
-AMB = (0.76, 0.69, 0.62)
-SRC = [((37, 77), 44, 0.88), ((10, 78), 28, 0.52), ((101, 36), 46, 0.56), ((60, 38), 32, 0.46), ((23, 26), 46, 0.36), ((60, 62), 68, 0.22)]
-def apply_light(im):
-    src_px = im.copy().load()
-    dst_px = im.load()
+from palette import ART_DIR, hx
+
+W, H = 120, 90
+TIMES = ('day', 'dusk', 'night')
+
+SKY_PAL = {
+    'day':   ('#A6B8C8', '#DCE4EC', '#C8D2DC', '#AEB8C4', '#38524A', '#EAF0F4', '#E2E8EE', '#CBD4DE'),
+    'dusk':  ('#5C5872', '#CCA69A', '#8C7E94', '#726880', '#2C363C', '#DFD0CC', '#D6C4C2', '#B4A4AC'),
+    'night': ('#1A2036', '#303A56', '#505874', '#3E4662', '#1C2830', '#96A0B8', '#A4AEC4', '#7C86A0'),
+}
+
+
+class Canvas:
+    def __init__(self):
+        self.img = Image.new('RGB', (W, H))
+        self.px = self.img.load()
+
+    def dot(self, x, y, c):
+        if 0 <= x < W and 0 <= y < H:
+            self.px[x, y] = hx(c) if isinstance(c, str) else c
+
+    def rect(self, x0, y0, x1, y1, c):
+        for y in range(y0, y1):
+            for x in range(x0, x1):
+                self.dot(x, y, c)
+
+    def shade(self, x0, y0, x1, y1, k):
+        for y in range(max(0, y0), min(H, y1)):
+            for x in range(max(0, x0), min(W, x1)):
+                self.px[x, y] = tuple(int(v * k) for v in self.px[x, y])
+
+
+# 画竖木板墙和木地板。
+def draw_shell(cv):
+    for y in range(58):
+        for x in range(W):
+            p, k = divmod(x, 8)
+            c = ['#6B4630', '#654229'][p % 2]
+            if k == 0:
+                c = '#3E2618'
+            elif k == 1:
+                c = '#7E5438' if p % 2 == 0 else '#76503A'
+            elif k == 7:
+                c = '#56361F'
+            cv.dot(x, y, c)
+    cv.rect(0, 58, W, 61, '#4A2C1A')
+    cv.rect(0, 58, W, 59, '#5E3A24')
+    cv.rect(0, 61, W, 63, '#3A2314')
+
+    for y in range(63, H):
+        row = (y - 63) // 7
+        for x in range(W):
+            c = '#7E5236' if row % 2 else '#764C31'
+            if (y - 63) % 7 == 1 and 20 < x < 100:
+                c = '#875A3C' if row % 2 else '#7F5538'
+            if (y - 63) % 7 == 0 or (x + row * 17) % 41 == 0:
+                c = '#5A3822'
+            cv.dot(x, y, c)
+
+
+# 画雪窗，窗外天空雪景和窗台上的松果雪球。
+def draw_window(cv, time):
+    fx0, fy0, fx1, fy1 = 6, 8, 40, 41
+    gx0, gy0, gx1, gy1 = 8, 10, 38, 39
+    mx = 23
+    cv.rect(fx0, fy0, fx1, fy1, '#3A2416')
+
+    sa, sb, mh1, mh2, pine_c, pine_snow, snow1, snow2 = SKY_PAL[time]
+    a, b = hx(sa), hx(sb)
+    for y in range(gy0, gy1):
+        t = (y - gy0) / (gy1 - gy0 - 1)
+        cv.rect(gx0, y, gx1, y + 1, tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3)))
+
+    if time == 'night':
+        for x, y in ((11, 12), (18, 16), (29, 13), (14, 19), (35, 20)):
+            cv.dot(x, y, '#FFF4D0')
+        for y in range(12, 18):
+            for x in range(30, 36):
+                if (x - 32.5) ** 2 + (y - 14.5) ** 2 <= 6:
+                    cv.dot(x, y, '#F6EABE')
+        cv.dot(33, 13, '#E2D29E')
+    elif time == 'dusk':
+        for x, y in ((11, 12), (29, 13)):
+            cv.dot(x, y, '#FFECC0')
+        for y in range(19, 25):
+            for x in range(28, 34):
+                if (x - 30.5) ** 2 + (y - 21.5) ** 2 <= 6:
+                    cv.dot(x, y, '#FFD898')
+    else:
+        for y in range(12, 18):
+            for x in range(11, 17):
+                if (x - 13.5) ** 2 + (y - 14.5) ** 2 <= 6:
+                    cv.dot(x, y, '#FFF6CC')
+
+    for x in range(gx0, gx1):
+        top = 28 - int(5 * max(0, 1 - abs(x - 14) / 7)) - int(3 * max(0, 1 - abs(x - 31) / 6))
+        for y in range(top, gy1):
+            cv.dot(x, y, mh1 if y < top + 2 else mh2)
+
+    for tx, ty, n in ((12, 24, 4), (25, 27, 3), (34, 23, 5)):
+        for k in range(n):
+            y0 = ty + k * 3
+            for dy in range(4):
+                for x in range(max(gx0, tx - k - dy), min(gx1, tx + k + dy + 1)):
+                    if gy0 <= y0 + dy < gy1:
+                        cv.dot(x, y0 + dy, pine_c)
+            if gx0 <= tx - k - 1 < gx1 and gy0 <= y0 + 2 < gy1:
+                cv.dot(tx - k - 1, y0 + 2, pine_snow)
+            if gx0 <= tx - k - 2 < gx1 and gy0 <= y0 + 3 < gy1:
+                cv.dot(tx - k - 2, y0 + 3, pine_snow)
+        cv.dot(tx, ty, pine_snow)
+
+    for x in range(gx0, gx1):
+        top = 35 + (1 if (x // 5) % 2 else 0)
+        for y in range(top, gy1):
+            cv.dot(x, y, snow1 if y == top else snow2)
+    for x, y in ((10, 15), (16, 23), (27, 18), (36, 27), (20, 31), (31, 33), (13, 30)):
+        cv.dot(x, y, '#F4F6FF')
+
+    cv.rect(mx - 1, gy0, mx + 1, gy1, '#5A3822')
+    cv.rect(gx0, 23, gx1, 25, '#5A3822')
+    cv.rect(fx0, fy0, fx1, fy0 + 2, '#6A4228')
+    cv.rect(fx0, fy0, fx0 + 2, fy1, '#5E3A24')
+    cv.rect(fx1 - 2, fy0, fx1, fy1, '#3A2416')
+
+    for cx_, cy_, sx, sy in ((gx0, gy0, 1, 1), (gx1 - 1, gy0, -1, 1), (gx0, gy1 - 1, 1, -1), (gx1 - 1, gy1 - 1, -1, -1)):
+        for i in range(4):
+            for j in range(4 - i):
+                if (i + j) % 2 == 0 or i == 0 or j == 0:
+                    p = cv.px[cx_ + sx * i, cy_ + sy * j]
+                    cv.px[cx_ + sx * i, cy_ + sy * j] = tuple(
+                        int(v + (236 - v) * (0.7 - 0.15 * (i + j))) for v in p
+                    )
+
+    # 窗台，松果红果和迷你水晶雪球。
+    cv.rect(4, 41, 42, 44, '#9E6C45')
+    cv.rect(4, 41, 42, 42, '#B47C50')
+    cv.rect(4, 43, 42, 44, '#5E3A22')
+    for x in range(9, 15):
+        cv.dot(x, 40, '#2E6A3E' if x % 2 else '#428452')
+    cv.dot(10, 39, '#C24246')
+    cv.dot(14, 39, '#C24246')
+    cv.rect(11, 39, 13, 41, '#7A4E2E')
+    cv.dot(11, 39, '#A8744A')
+
+    cv.rect(31, 40, 36, 41, '#6E4226')
+    cv.rect(32, 39, 35, 40, '#8A5634')
+    globe = (
+        (32, 35, '#9EC0DC'), (33, 35, '#B8D4EA'), (34, 35, '#9EC0DC'),
+        (31, 36, '#8CB0CE'), (32, 36, '#D8EAF6'), (33, 36, '#3A7C4C'), (34, 36, '#B8D4EA'), (35, 36, '#8CB0CE'),
+        (31, 37, '#8CB0CE'), (32, 37, '#3A7C4C'), (33, 37, '#4C925C'), (34, 37, '#3A7C4C'), (35, 37, '#8CB0CE'),
+        (31, 38, '#B8D4EA'), (32, 38, '#EAEFF5'), (33, 38, '#FFFFFF'), (34, 38, '#EAEFF5'), (35, 38, '#B8D4EA'),
+    )
+    for x, y, c in globe:
+        cv.dot(x, y, c)
+    cv.dot(32, 36, '#FFFFFF')
+
+
+# 画砖红针织窗帘和顶上的松枝横杆。
+def draw_curtains(cv, curt):
+    knit = ('#B44E44', '#9E4038', '#C45E52', '#8A342E', '#AA483E')
+    if curt == 'open':
+        for side in (0, 1):
+            for y in range(7, 47):
+                w = 5 if y < 22 else max(3, 5 - (y - 22) // 6)
+                if y > 39:
+                    w = min(6, w + (y - 39) // 2)
+                for k in range(w):
+                    x = 2 + k if side == 0 else 44 - k
+                    c = knit[k % 5]
+                    if (y + (x % 2)) % 2 == 0 and k % 5 != 3:
+                        c = tuple(int(v * 0.95) for v in hx(c))
+                    cv.dot(x, y, c)
+                if y == 46:
+                    for k in range(0, w, 2):
+                        x = 2 + k if side == 0 else 44 - k
+                        cv.dot(x, 47, '#E8C678')
+                        cv.dot(x, 48, '#B8903E')
+            tx = 4 if side == 0 else 42
+            cv.rect(tx - 1, 22, tx + 2, 24, '#E8C678')
+            cv.dot(tx, 24, '#D4A84E')
+            cv.dot(tx + (1 if side else -1), 25, '#F4E4C8')
+    else:
+        for y in range(7, 47):
+            for x in range(2, 45):
+                if x == 23:
+                    cv.dot(x, y, '#66241E')
+                else:
+                    k = (x - 2) % 5
+                    c = knit[k]
+                    if (y + (x % 2)) % 2 == 0 and k != 3:
+                        c = tuple(int(v * 0.95) for v in hx(c))
+                    cv.dot(x, y, c)
+            if y == 46:
+                for x in range(2, 45, 2):
+                    if x != 23:
+                        cv.dot(x, 47, '#E8C678')
+                        cv.dot(x, 48, '#B8903E')
+
+    cv.rect(1, 5, 46, 7, '#5A3822')
+    cv.rect(1, 5, 46, 6, '#7A4E32')
+    for x in range(0, 47):
+        for y in ((4, 5, 6) if x % 3 else (5,)):
+            cv.dot(x, y, '#46643A' if (x + y) % 2 else '#5E7E4C')
+        if x % 6 == 3:
+            cv.dot(x, 7, '#F4E6CE')
+        if x % 5 == 1:
+            cv.dot(x, 7, '#FFE6A4')
+
+
+# 画中间的矮柜，姜饼屋，热可可和饼干。
+def draw_cabinet(cv, with_steam):
+    cx0, cx1, ctop = 53, 78, 44
+    cv.rect(cx0 - 1, ctop, cx1 + 1, ctop + 2, '#B47C50')
+    cv.rect(cx0 - 1, ctop, cx1 + 1, ctop + 1, '#CC9466')
+    cv.rect(cx0 - 1, ctop + 2, cx1 + 1, ctop + 3, '#5E3A22')
+    cv.rect(cx0, ctop + 3, cx1, 59, '#9E6C45')
+    for dx0 in (cx0 + 1, cx0 + 13):
+        cv.rect(dx0, ctop + 4, dx0 + 11, 58, '#8A5A38')
+        cv.rect(dx0 + 1, ctop + 5, dx0 + 10, 57, '#A8744A')
+        cv.rect(dx0 + 1, ctop + 5, dx0 + 10, ctop + 6, '#C08A5C')
+        cv.rect(dx0 + 1, 56, dx0 + 10, 57, '#86563A')
+    for kx in (cx0 + 10, cx0 + 14):
+        cv.dot(kx, 51, '#E8C46A')
+        cv.dot(kx, 52, '#B8902E')
+    cv.rect(cx0, 59, cx1, 60, '#5E3A22')
+    for lx in (cx0 + 1, cx1 - 3):
+        cv.rect(lx, 60, lx + 2, 62, '#5E3A22')
+
+    gh = (
+        '......rr......', '.....rIIr.....', '....rIrrIr....', '...rIrrrrIr...',
+        '..rIrrrrrrIr..', '.rIIIIIIIIIIr.', '..bBBBBBBBBb..', '..bBwyBBywBb..',
+        '..bBwyBBywBb..', '..bBBBddBBBb..', '..bBBBddBBBb..', '..IiIiddIiIi..',
+    )
+    cols = {'r': '#8E3A2A', 'I': '#F6EEE0', 'B': '#B8743A', 'b': '#8A5226',
+            'w': '#F6EEE0', 'y': '#FFD86A', 'd': '#6E3A1E', 'i': '#D84A50'}
+    for r, row in enumerate(gh):
+        for c, ch in enumerate(row):
+            if ch in cols:
+                cv.dot(cx0 + 1 + c, ctop - 12 + r, cols[ch])
+    for x, y in ((cx0 + 6, 36), (cx0 + 9, 35), (cx0 + 4, 37)):
+        cv.dot(x, y, '#D84A50')
+    cv.dot(cx0 + 8, 37, '#4A925A')
+
+    mx = cx0 + 16
+    cv.rect(mx, ctop - 4, mx + 4, ctop, '#E8E0D6')
+    cv.rect(mx, ctop - 4, mx + 4, ctop - 3, '#C8BEB0')
+    cv.rect(mx + 1, ctop - 4, mx + 3, ctop - 3, '#6E4026')
+    cv.dot(mx + 4, ctop - 3, '#E8E0D6')
+    cv.dot(mx + 4, ctop - 2, '#E8E0D6')
+    cv.dot(mx + 1, ctop - 2, '#D24A50')
+    cv.dot(mx + 2, ctop - 2, '#D24A50')
+    if with_steam:
+        cv.dot(mx + 2, ctop - 6, '#F2E2D0')
+        cv.dot(mx + 1, ctop - 7, '#F2E2D0')
+
+    bx = cx0 + 21
+    cv.rect(bx, ctop - 1, bx + 5, ctop, '#F2ECE4')
+    cv.dot(bx - 1, ctop - 1, '#D8D0C4')
+    cv.dot(bx + 5, ctop - 1, '#D8D0C4')
+    for x, y in ((bx + 1, ctop - 2), (bx + 3, ctop - 2), (bx + 2, ctop - 3)):
+        cv.dot(x, y, '#C8884A')
+        cv.dot(x + 1, y, '#B07038')
+    cv.dot(bx + 2, ctop - 3, '#F6EEE0')
+
+
+# 画矮柜上面的暖木壁架，小书，星光瓶和迷你圣诞树。
+def draw_shelf(cv):
+    sx0, sx1, sy = 54, 78, 19
+    cv.rect(sx0, sy, sx1, sy + 2, '#9E6A42')
+    cv.rect(sx0, sy, sx1, sy + 1, '#BC8658')
+    cv.rect(sx0, sy + 2, sx1, sy + 3, '#4E2E1A')
+    cv.rect(sx0 + 2, sy + 3, sx0 + 4, sy + 5, '#5E3820')
+    cv.rect(sx1 - 4, sy + 3, sx1 - 2, sy + 5, '#5E3820')
+
+    cv.rect(56, sy - 5, 58, sy, '#B84246')
+    cv.dot(56, sy - 4, '#ECCB72')
+    cv.rect(58, sy - 6, 60, sy, '#EFE2CE')
+    cv.dot(58, sy - 5, '#5278A8')
+    cv.rect(60, sy - 4, 62, sy, '#4E7246')
+
+    cv.rect(64, sy - 5, 68, sy, '#563A28')
+    cv.rect(65, sy - 4, 67, sy - 1, '#FFE490')
+    cv.dot(65, sy - 3, '#FFF8D4')
+    cv.rect(65, sy - 6, 67, sy - 5, '#9E6A42')
+
+    mtree = ('..Y..', '..G..', '.gGg.', 'gGRGg', '.ooo.', '.oBo.')
+    mpal = {'Y': '#FFE694', 'G': '#5C8252', 'g': '#3C5E38', 'R': '#D2484C', 'o': '#5A341E', 'B': '#A66E44'}
+    for r, row in enumerate(mtree):
+        for c, ch in enumerate(row):
+            if ch != '.':
+                cv.dot(70 + c, sy - 6 + r, mpal[ch])
+
+
+# 画右边圣诞树，彩灯和树下四个礼盒。
+def draw_tree(cv, tree_on):
+    cx = 101
+    cv.rect(99, 54, 103, 58, '#5A3822')
+    for y in range(57, 64):
+        for x in range(95, 108):
+            if abs(x - cx) <= 6 - (1 if y >= 62 else 0):
+                c = '#8A5A38' if (x + y) % 2 else '#7A4E2E'
+                if y == 57:
+                    c = '#A6724A'
+                elif y == 58:
+                    c = '#5E3A22'
+                elif y == 63:
+                    c = '#5A3822'
+                cv.dot(x, y, c)
+
+    tg = ('#346238', '#467848', '#264C2C', '#2E5832', '#204024')
+    tiers = ((14, 22, 5), (19, 30, 8), (25, 38, 11), (32, 46, 13), (40, 55, 15))
+    for y0, y1, half in tiers:
+        for y in range(y0, y1):
+            t = (y - y0) / (y1 - y0 - 1)
+            w = int(1 + t * half)
+            for x in range(cx - w, cx + w + 1):
+                d = (x - cx) / max(1, w)
+                c = tg[0]
+                if d < -0.3:
+                    c = tg[1]
+                if d > 0.5:
+                    c = tg[2]
+                if (x + y * 2) % 7 == 0:
+                    c = tg[3]
+                if y == y1 - 1 and (x + y) % 3 == 0:
+                    c = tg[4]
+                cv.dot(x, y, c)
+
+    tgh = [hx(c) for c in tg]
+    for k in range(5):
+        for x in range(-12, 13):
+            y = 22 + k * 8 + x // 3
+            if 0 <= y < 55 and cv.px[cx + x, y] in tgh:
+                cv.dot(cx + x, y, ('#E8C46A' if x % 2 else '#C9A04A') if tree_on else '#8E7442')
+
+    balls = (
+        (97, 26, '#C44A3E'), (105, 30, '#ECC66A'), (94, 37, '#F6EAD4'), (102, 40, '#C44A3E'), (109, 44, '#ECC66A'),
+        (91, 49, '#C44A3E'), (99, 50, '#F6EAD4'), (107, 52, '#C44A3E'), (100, 33, '#ECC66A'), (96, 44, '#C44A3E'),
+    )
+    for x, y, c in balls:
+        cv.dot(x, y, c)
+        cv.dot(x + 1, y, c)
+        cv.dot(x, y + 1, c)
+        cv.dot(x + 1, y + 1, tuple(int(v * 0.7) for v in hx(c)))
+        cv.dot(x, y, tuple(min(255, v + (70 if tree_on else 25)) for v in hx(c)))
+
+    if tree_on:
+        lights = (
+            (99, 18), (103, 21), (96, 24), (104, 27), (93, 31), (100, 29), (107, 34), (97, 35), (91, 41),
+            (103, 38), (109, 41), (95, 46), (101, 45), (88, 52), (105, 48), (112, 50), (93, 53), (99, 54),
+        )
+        for x, y in lights:
+            cv.dot(x, y, '#FFF2C0')
+
+    star = ('..s..', '.sSs.', 'sSSSs', '.sSs.', '.s.s.')
+    for r, row in enumerate(star):
+        for c, ch in enumerate(row):
+            if ch != '.':
+                cs = ('#FFE888' if ch == 'S' else '#E2B63C') if tree_on else ('#B8984A' if ch == 'S' else '#8E7234')
+                cv.dot(cx - 2 + c, 9 + r, cs)
+
+    gifts = (
+        (84, 56, 8, 7, '#B84C42', '#ECCB72'),
+        (91, 59, 6, 4, '#4C7046', '#F4E8D4'),
+        (104, 58, 7, 5, '#5478A4', '#F4E8D4'),
+        (110, 55, 6, 8, '#F4E8D4', '#B84C42'),
+    )
+    for x, y, w, h, body, ribbon in gifts:
+        cv.rect(x, y, x + w, y + h, body)
+        cv.rect(x, y, x + w, y + 1, tuple(min(255, v + 30) for v in hx(body)))
+        cv.rect(x + w // 2, y, x + w // 2 + 1, y + h, ribbon)
+        cv.rect(x, y + h // 2, x + w, y + h // 2 + 1, ribbon)
+        cv.dot(x + w // 2 - 1, y - 1, ribbon)
+        cv.dot(x + w // 2 + 1, y - 1, ribbon)
+        cv.dot(x + w // 2 - 2, y - 2, ribbon)
+        cv.dot(x + w // 2 + 2, y - 2, ribbon)
+        cv.rect(x, y + h - 1, x + w, y + h, tuple(int(v * 0.7) for v in hx(body)))
+
+
+# 画燕麦焦糖地毯。
+def draw_rug(cv):
+    nx, ny = 64, 80
+    for y in range(ny - 7, ny + 8):
+        for x in range(nx - 19, nx + 20):
+            e = (((x - nx) / 18.5) ** 2 + ((y - ny) / 6.3) ** 2) ** 0.5
+            if e > 1:
+                continue
+            k = 0 if e > 0.9 else 1 if e > 0.74 else 2 if e > 0.56 else 3 if e > 0.42 else 4
+            c = ('#74462E', '#B8784A', '#F4E4C8', '#C69658', '#F4E4C8')[k]
+            if k == 2 and x % 3 == 0:
+                c = '#E4CFA8'
+            if k == 4 and ((x + y) % 4 == 0):
+                c = '#E4CFA8'
+            cv.dot(x, y, c)
+
+
+# 画左下角树桩小窝，松蔓，挂饰和发光蘑菇。
+def draw_stump(cv, mush_bright, with_fox):
+    hc, stop, sbot = 23, 62, 81
+    hw = 10.2
+    xl, xr = int(round(hc - hw)), int(round(hc + hw))
+    wd = ('#D6A26E', '#C8905E', '#BA8252', '#A46E42', '#8B5834')
+
+    def wood_c(u):
+        if u < 0.18:
+            return wd[0]
+        if u < 0.36:
+            return wd[1]
+        if u > 0.84:
+            return wd[4]
+        if u > 0.68:
+            return wd[3]
+        return wd[2]
+
+    stump_mask = [[False] * W for _ in range(H)]
+    for y in range(stop, sbot):
+        for x in range(xl, xr + 1):
+            stump_mask[y][x] = True
+            cv.dot(x, y, wood_c((x - xl) / max(1, xr - xl)))
+
+    for y in range(stop - 2, stop + 3):
+        for x in range(xl - 2, xr + 3):
+            e = ((x - hc) / (hw + 0.2)) ** 2 + ((y - stop) / 2.2) ** 2
+            if e <= 1:
+                stump_mask[y][x] = True
+                cv.dot(x, y, '#E8C692' if e < 0.55 else '#D4AC76')
+
+    for sgn in (-1, 1):
+        bx = xr if sgn > 0 else xl
+        for k in (1, 2):
+            x = bx + sgn * k
+            for y in range(sbot - (3 - k), sbot):
+                stump_mask[y][x] = True
+                cv.dot(x, y, wd[1] if sgn < 0 else wd[4])
+
+    for y in range(stop - 3, sbot + 1):
+        for x in range(xl - 3, xr + 4):
+            if 0 <= x < W and 0 <= y < H and not stump_mask[y][x]:
+                if any(0 <= x + dx < W and 0 <= y + dy < H and stump_mask[y + dy][x + dx]
+                       for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                    cv.dot(x, y, '#4A2A16')
+
+    hy, hrx, hry = 74, 8.4, 7.0
+    for y in range(66, sbot):
+        for x in range(xl + 1, xr):
+            e = ((x - hc) / hrx) ** 2 + ((y - hy) / hry) ** 2
+            if e <= 1:
+                cv.dot(x, y, '#3A2316' if e > 0.78 else '#261710')
+            elif e <= 1.22 and y < hy:
+                cv.dot(x, y, '#825230')
+
+    pillow = ('.WW..', 'WPPW.', 'WPPPW', '.SSW.')
+    ppal = {'W': '#FAF0E0', 'P': '#EFE0C8', 'S': '#D8C4A6'}
+    for r, row in enumerate(pillow):
+        for c, ch in enumerate(row):
+            if ch != '.':
+                cv.dot(hc - 7 + c, sbot - 9 + r, ppal[ch])
+
+    if with_fox:
+        fox = Image.open(os.path.join(ART_DIR, 'fox.png')).convert('RGBA').resize((16, 16), Image.NEAREST)
+        for y in range(16):
+            for x in range(16):
+                p = fox.getpixel((x, y))
+                if p[3] > 128:
+                    cv.dot(hc - 8 + x, 66 + y, p[:3])
+
+    gmask = [[False] * W for _ in range(H)]
+    for x in range(xl - 1, xr + 2):
+        u = (x - xl) / max(1, xr - xl)
+        curve = 1 if abs(x - hc) <= 5 else 0
+        y0 = stop + curve
+        thick = 2 if (x % 3 == 0) else 3
+        if x <= xl + 1 or x >= xr - 1:
+            thick = 4 if x in (xl, xr) else 3
+        for dy in range(thick):
+            y = y0 + dy
+            gmask[y][x] = True
+            if u < 0.35:
+                c = '#788E5E' if dy == 0 else ('#5E7448' if dy < thick - 1 else '#465836')
+            elif u < 0.72:
+                c = '#667C50' if dy == 0 else ('#4F643D' if dy < thick - 1 else '#3C4E2E')
+            else:
+                c = '#526840' if dy == 0 else ('#405232' if dy < thick - 1 else '#303F26')
+            cv.dot(x, y, c)
+        if xl <= x <= xr and y0 + thick < 66:
+            cv.dot(x, y0 + thick, '#7A4C2C')
+
+    for y in range(stop, stop + 6):
+        for x in range(xl - 2, xr + 3):
+            if 0 <= x < W and 0 <= y < H and not gmask[y][x]:
+                if any(0 <= x + dx < W and 0 <= y + dy < H and gmask[y + dy][x + dx]
+                       for dx, dy in ((1, 0), (-1, 0), (0, -1))):
+                    if y >= stop + 1 and (x < xl or x > xr or y == stop + 1):
+                        cv.dot(x, y, '#4A2A16')
+
+    for x, y in ((xl + 1, stop + 2), (hc - 4, stop + 2), (hc, stop + 2), (hc + 4, stop + 2), (xr - 1, stop + 2)):
+        cv.dot(x, y, '#FFE89E' if mush_bright else '#C4A868')
+    for x, y in ((xl + 3, stop + 1), (hc - 2, stop + 1), (hc + 2, stop + 1), (xr - 2, stop + 2)):
+        cv.dot(x, y, '#F8EFE0')
+
+    def twig(pts, leaves):
+        for x, y in pts:
+            cv.dot(x, y, '#C8905E')
+            cv.dot(x, y + 1, '#7A4C2C')
+        for x, y in leaves:
+            cv.dot(x, y, '#6C8454')
+            cv.dot(x + 1, y, '#485C38')
+            cv.dot(x, y + 1, '#485C38')
+
+    twig(((xr + 1, 68), (xr + 2, 67), (xr + 3, 66), (xr + 4, 66)), ((xr + 4, 65), (xr + 5, 67)))
+    sock = ('WW', 'Rr', 'Rr', 'RRW')
+    spal = {'W': '#F8EFE0', 'R': '#C8484C', 'r': '#9E3238'}
+    for r, row in enumerate(sock):
+        for c, ch in enumerate(row):
+            cv.dot(xr + 2 + c, 69 + r, spal[ch])
+    cv.dot(xr + 2, 68, '#4A2A16')
+
+    twig(((xl - 1, 70), (xl - 2, 69), (xl - 3, 68), (xl - 4, 68)), ((xl - 6, 67), (xl - 4, 66)))
+    cv.dot(xl - 3, 70, '#4A2A16')
+    for dx, dy, c in ((0, 0, '#FFF2AE'), (1, 0, '#ECC052'), (0, 1, '#ECC052'), (1, 1, '#C49230')):
+        cv.dot(xl - 3 + dx, 71 + dy, c)
+
+    mush_big = ('..OO..', '.OYYO.', 'OYGGYO', 'OGLLGO', '.OSSO.', '..SS..')
+    mush_small = ('.YY.', 'YGGY', 'OLLO', '.SS.')
+    if mush_bright:
+        mpal = {'O': '#5A3822', 'Y': '#F6CC5E', 'G': '#FFEA96', 'L': '#FFF9D6', 'S': '#F4E4C8'}
+    else:
+        mpal = {'O': '#4C301E', 'Y': '#B8944A', 'G': '#D4B66A', 'L': '#E6D298', 'S': '#CFC0A8'}
+    for r, row in enumerate(mush_big):
+        for c, ch in enumerate(row):
+            if ch != '.':
+                cv.dot(xr + 1 + c, sbot - 6 + r, mpal[ch])
+    for r, row in enumerate(mush_small):
+        for c, ch in enumerate(row):
+            if ch != '.':
+                cv.dot(xr + 6 + c, sbot - 4 + r, mpal[ch])
+                cv.dot(xl - 5 + c, sbot - 4 + r, mpal[ch])
+
+    moss = (
+        (xr, sbot - 1, '#5A7044'), (xr + 1, sbot - 1, '#6C8454'), (xr + 2, sbot - 1, '#485C38'),
+        (xr + 5, sbot - 1, '#5A7044'), (xr + 6, sbot - 1, '#485C38'),
+        (xl - 1, sbot - 1, '#6C8454'), (xl - 2, sbot - 1, '#5A7044'), (xl - 5, sbot - 1, '#485C38'),
+    )
+    for x, y, c in moss:
+        cv.dot(x, y, c)
+    cv.rect(xl - 5, sbot, xr + 10, sbot + 1, '#4A2A16')
+
+
+# 叠加家具地面阴影和整屋暖光。
+def apply_lighting(cv, time, tree_on, curt, mush_bright):
+    cv.shade(52, 62, 80, 64, 0.72)
+    cv.shade(94, 63, 109, 65, 0.72)
+    cv.shade(84, 63, 116, 64, 0.82)
+    cv.shade(7, 81, 44, 83, 0.72)
+
+    amb_map = {
+        'day':   (0.88, 0.85, 0.82) if curt == 'open' else (0.76, 0.71, 0.66),
+        'dusk':  (0.82, 0.74, 0.68) if curt == 'open' else (0.72, 0.66, 0.60),
+        'night': (0.76, 0.69, 0.62) if curt == 'open' else (0.68, 0.61, 0.55),
+    }
+    amb = amb_map[time]
+    m1 = 0.88 if mush_bright else 0.30
+    m2 = 0.52 if mush_bright else 0.18
+    ts = 0.56 if tree_on else 0.08
+    ws = (0.55 if time == 'day' else (0.44 if time == 'dusk' else 0.36)) if curt == 'open' else 0.06
+    sources = (
+        ((37, 77), 44, m1),
+        ((10, 78), 28, m2),
+        ((101, 36), 46, ts),
+        ((60, 38), 32, 0.46),
+        ((23, 26), 46, ws),
+        ((60, 62), 68, 0.22),
+    )
+    base = cv.img.copy().load()
     for y in range(H):
         for x in range(W):
-            r, g, b = src_px[x, y]
-            lift = 0; warm = 0
-            for (sx, sy), R, s in SRC:
-                d = ((x - sx) ** 2 + ((y - sy) * 1.12) ** 2) ** .5
-                k = max(0, 1 - d / R) ** 1.25 * s
-                lift += k; warm += k
-            lift = min(1, lift); warm = min(1, warm)
-            r = r + (255 - r) * warm * 0.16; g = g + (204 - g) * warm * 0.11
-            m = [a + (1 - a) * lift for a in AMB]
-            dst_px[x, y] = (min(255, int(r * m[0])), min(255, int(g * m[1])), min(255, int(b * m[2])))
+            r, g, b = base[x, y]
+            lift = 0.0
+            warm = 0.0
+            for (sx, sy), radius, strength in sources:
+                d = ((x - sx) ** 2 + ((y - sy) * 1.12) ** 2) ** 0.5
+                k = max(0.0, 1.0 - d / radius) ** 1.25 * strength
+                lift += k
+                warm += k
+            lift = min(1.0, lift)
+            warm = min(1.0, warm)
+            r = r + (255 - r) * warm * 0.16
+            g = g + (204 - g) * warm * 0.11
+            m = [a_ + (1.0 - a_) * lift for a_ in amb]
+            cv.px[x, y] = (min(255, int(r * m[0])), min(255, int(g * m[1])), min(255, int(b * m[2])))
 
-# 导出空树洞原图到素材目录。
-clean_img = img.copy()
-clean_img.paste(hollow_clean, (HC - 8, 66))
-apply_light(clean_img)
-os.makedirs('../assets', exist_ok=True)
-clean_img.save('../assets/room.png')
 
-apply_light(img)
-img.save('room.png')
-img.resize((W * 6, H * 6), Image.NEAREST).save('room_preview.png')
-print('ok')
+# 渲染指定状态的房间底图。
+def render_room(time='night', tree_on=True, curt='open', mush_bright=True, with_fox=False):
+    cv = Canvas()
+    draw_shell(cv)
+    draw_window(cv, time)
+    draw_curtains(cv, curt)
+    draw_cabinet(cv, with_steam=with_fox)
+    draw_shelf(cv)
+    draw_tree(cv, tree_on)
+    draw_rug(cv)
+    draw_stump(cv, mush_bright, with_fox)
+    apply_lighting(cv, time, tree_on, curt, mush_bright)
+    return cv.img
+
+
+if __name__ == '__main__':
+    from export import export_room
+    export_room()
+    print('ok')
