@@ -1,6 +1,6 @@
 # 房间说明
 
-art/room.png 是房间背景，120x90，art/room_preview.png 是放大 6 倍预览；assets/ 里放程序直接使用的原始 PNG 素材（干净无静态狐狸的房间背景、狐狸全部动作帧和孔雀羽毛）。狐狸原图在 art/fox.png。
+art/room.py 生成房间背景和预览图，art/fox_anim.py 生成狐狸动作帧、孔雀羽毛和预览图，assets/ 里放程序直接使用的原始 PNG 素材。狐狸原图在 art/fox.png。
 
 ## 房间里有什么
 - 墙和地板：暖棕竖木板和木地板，不画木节和斑点。
