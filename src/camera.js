@@ -23,7 +23,7 @@
 
   // 快门拍照，触发闪光与相片弹出。
   function snap(by = 'user') {
-    if (item.state !== 'rest') return false;
+    if (item.state !== 'rest' || flashT > 0.08) return false;
     item.hop = 0.12;
     flashT = 0.24;
     photo = { t: 0, dur: 1.90 };

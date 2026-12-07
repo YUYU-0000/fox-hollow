@@ -195,7 +195,7 @@
     if (surf != null) { settle(surf, false, it.vy); return; }
 
     const cx = it.x + it.w / 2;
-    const onRug = onRugX(cx);
+    const onRug = onRugX(cx) && before <= b.rug.y + 1.5 && (it.floorY || b.floorDef) <= b.rug.y + 1.5;
     const floorY = onRug ? b.rug.y : Math.max(it.floorY || b.floorDef, floorMinAt(cx));
     if (it.vy > 0 && it.bottom() >= floorY) {
       const hitVy = it.vy;
@@ -210,12 +210,34 @@
     }
   }
 
+  // 查找物件正下方最近台面或地面高度。
+  function shadowFloorAt(cx, bottomY) {
+    let best = null;
+    for (const s of surfaces()) {
+      if (cx >= s.x0 && cx <= s.x1 && bottomY <= s.top + 1.5 && (best === null || s.top < best)) best = s.top;
+    }
+    if (best !== null) return { y: best, elevated: true };
+    const b = B();
+    if (onRugX(cx) && bottomY <= b.rug.y + 1.5) return { y: b.rug.y, elevated: false };
+    return { y: clamp(Math.max(floorMinAt(cx), b.floorDef, Math.round(bottomY)), b.floorMin, b.floorMax), elevated: false };
+  }
+
   // 绘制物件地面或台面投影。
   function drawGroundedShadow(ctx, it, width, onFloor) {
     const cx = it.x + it.w / 2;
-    const elev = surfaceYAt(cx, it.bottom());
-    const gy = onFloor ? it.bottom() : (elev ?? B().floorDef);
-    drawShadow(ctx, cx, width, gy, Math.max(0, gy - it.bottom()), elev != null ? 0.20 : 0.26);
+    if (onFloor) {
+      drawShadow(ctx, cx, width, it.bottom(), 0, 0.26);
+      return;
+    }
+    if (it.state === 'rest') {
+      const elev = surfaceYAt(cx, it.bottom());
+      const gy = elev ?? it.bottom();
+      drawShadow(ctx, cx, width, gy, Math.max(0, gy - it.bottom()), elev != null ? 0.20 : 0.26);
+      return;
+    }
+    const under = shadowFloorAt(cx, it.bottom());
+    const gy = Math.max(it.bottom(), under.y);
+    drawShadow(ctx, cx, width, gy, Math.max(0, gy - it.bottom()), under.elevated ? 0.20 : 0.26);
   }
 
   Nest.prop = {

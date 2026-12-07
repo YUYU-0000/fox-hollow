@@ -58,7 +58,7 @@
     if (cur && cur.phase === 'show') {
       const im = Nest.img[cur.kind];
       if (im) {
-        const ix = Math.round(cur.box.x + (cur.box.w - im.width) / 2);
+        const ix = Nest.clamp(Math.round(cur.box.x + (cur.box.w - im.width) / 2), 0, 120 - im.width);
         const iy = cur.box.y - im.height - 2;
         if (x >= ix - 2 && x <= ix + im.width + 2 && y >= iy - 2 && y <= iy + im.height + 2) {
           cur.pokeT = 0.22;

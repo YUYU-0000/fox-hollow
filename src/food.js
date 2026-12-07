@@ -210,11 +210,17 @@
 
   food.release = (x, y) => {
     if (!food.carry) return false;
-    const from = food.carry;
     food.carry = null;
     if (food.feedAt(x, y)) return true;
-    addFloorCookie(from.x, from.y, 0, 6, false);
+    addFloorCookie(clampCookieX(x), clamp(y, B.ceil, B.floorMax - 1), 0, 6, false);
     return true;
+  };
+
+  food.cancelCarry = () => {
+    if (!food.carry) return;
+    const from = food.carry;
+    food.carry = null;
+    addFloorCookie(from.x, from.y, 0, 6, false);
   };
 
   let steamT = 0.4;
@@ -241,7 +247,7 @@
         continue;
       }
 
-      const onRug = P.onRugX(cx);
+      const onRug = P.onRugX(cx) && before <= RUG.y + 1.5 && (it.floorY || B.floorDef) <= RUG.y + 1.5;
       const floorY = onRug ? RUG.y : Math.max(it.floorY || B.floorDef, P.floorMinAt(cx));
       if (it.vy > 0 && it.bottom() >= floorY) {
         const hitVy = it.vy;
@@ -313,7 +319,7 @@
           if (c.x >= s.x0 && c.x <= s.x1 && beforeY <= s.top + 2 && c.y >= s.top - 1) { surfTop = s.top; break; }
         }
       }
-      const onRug = surfTop == null && P.onRugX(c.x);
+      const onRug = surfTop == null && P.onRugX(c.x) && beforeY <= RUG.y + 0.5 && c.at <= RUG.y;
       const targetY = surfTop != null ? surfTop - 1 : (onRug ? RUG.y - 1 : Math.min(B.floorMax - 1, P.floorAt(c.x, Math.max(c.at, c.y))));
       if (c.vy > 0 && c.y >= targetY) {
         const hitVy = c.vy;
@@ -374,7 +380,7 @@
       list.push({
         y: c.state === 'held' ? 999 : c.rest ? c.y + 2 : 998,
         draw: (ctx) => {
-          const gy = c.rest ? c.y + 1 : landingY(c.x, c.y) + 1;
+          const gy = c.rest ? c.y + 1 : Math.max(c.y + 1, landingY(c.x, c.y) + 1);
           P.drawShadow(ctx, c.x, 3, gy, Math.max(0, gy - (c.y + 1)), 0.24);
           Nest.light.draw(ctx, Nest.img.cookie_one, Math.round(c.x + c.ox) - 1, Math.round(c.y + c.oy) - 1, 1, Math.max(0, c.fade));
         },

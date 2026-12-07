@@ -13,7 +13,10 @@
       this.hover = 0;
     }
 
-    stop() { this.eating = null; }
+    stop() {
+      if (this.eating && Nest.foodFx) Nest.foodFx.cancelScoops();
+      this.eating = null;
+    }
     tick(dt) { this.updateHover(dt); }
 
     full() { this.fed = this.fed.filter((t) => Nest.clock - t < FULL_SEC); return this.fed.length >= FULL_N; }
@@ -37,11 +40,18 @@
 
     // 短距离小垫步靠近。
     approach(tx, ty, then) {
-      const x = clamp(tx, X_MIN, X_MAX), y = clamp(ty, Y_BACK, Y_FRONT);
-      const d = Math.hypot(x - this.x, y - this.y);
-      if (d < 1.5) return then();
-      if (d <= 12) return this.miniHop(x, y, this.guard(then), { keepFace: false });
-      return this.goTo(x, y, this.guard(then));
+      const go = () => {
+        const x = clamp(tx, X_MIN, X_MAX);
+        const minY = x < Nest.room.BOUNDS.stumpX ? 81 : Y_BACK;
+        const y = clamp(ty, minY, Y_FRONT);
+        const d = Math.hypot(x - this.x, y - this.y);
+        if (d < 1.5) return then();
+        if (d <= 12) return this.miniHop(x, y, this.guard(then), { keepFace: false });
+        return this.goTo(x, y, this.guard(then));
+      };
+      if (this.onHighSpot()) return this.ensureFloor(go);
+      if (this.inHollow()) return this.exitHollow(go);
+      go();
     }
 
     // 捧曲奇吃三口。
@@ -55,14 +65,14 @@
         { img: 'eat_2', d: 0.32, sq: 1.0 },
         { img: 'chew_0', d: 0.30, sq: 1.4, fn: () => bite(2) },
         { img: 'chew_1', d: 0.32 },
-        { img: 'happy_0', d: 0.60, sq: 1.6, fn: () => { this.fed.push(Nest.clock); this.eating = null; Nest.fx.heart(this.head().x, this.head().y); } },
+        { img: 'happy_0', d: 0.60, sq: 1.6, fn: () => { this.fed.push(Nest.clock); this.eating = null; this.emote('heart'); } },
         { img: 'sit_0', d: 0.22 },
       ];
     }
 
     gone() {
       this.eating = null;
-      Nest.fx.question(this.head().x, this.head().y);
+      this.emote('question');
       this.idle(0.5);
     }
 
@@ -150,7 +160,7 @@
           );
         }
         steps.push(
-          { img: 'happy_0', d: 0.55, sq: 1.5, fn: () => { this.eating = null; Nest.fx.heart(this.head().x, this.head().y); } },
+          { img: 'happy_0', d: 0.55, sq: 1.5, fn: () => { this.eating = null; this.emote('heart'); } },
           { img: 'sit_0', d: 0.22 },
         );
         this.play(steps);
@@ -203,7 +213,7 @@
       this.interrupt();
       this.play([
         { img: 'sit_2', d: 0.22 },
-        { img: 'sit_1', d: 0.65, fn: () => { this.face = -this.face; Nest.fx.dots(this.head().x, this.head().y); } },
+        { img: 'sit_1', d: 0.65, fn: () => { this.face = -this.face; this.emote('dots'); } },
         { img: 'sit_0', d: 0.28 },
       ]);
     }

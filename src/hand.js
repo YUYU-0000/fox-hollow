@@ -12,11 +12,13 @@
   const sources = [];
   const downHooks = [];
   const clickHooks = [];
+  const cancelHooks = [];
   const hand = { x: 0, y: 0, holding: null, trail: [], press: null, pending: null };
 
   hand.addHandles = (...items) => { for (const h of items.flat()) sources.push(h); };
   hand.onDown = (fn) => { downHooks.push(fn); };
   hand.onClick = (fn) => { clickHooks.push(fn); };
+  hand.onCancel = (fn) => { cancelHooks.push(fn); };
   const allHandles = () => sources.flatMap((s) => (typeof s === 'function' ? s() : s));
 
   const clampHold = () => {
@@ -74,17 +76,22 @@
     const who = hand.holding;
     if (!who) return;
     hand.holding = null;
+    const last = hand.trail[hand.trail.length - 1];
+    const paused = !last || Nest.clock - last.t > 0.08;
     const a = hand.trail[0], dt = Math.max(0.016, Nest.clock - a.t);
-    who.throwAt(hand.x, hand.y - 1, clamp((hand.x - a.x) / dt, -MAX_V, MAX_V), clamp((hand.y - a.y) / dt, -MAX_V, MAX_V));
+    const vx = paused ? 0 : clamp((hand.x - a.x) / dt, -MAX_V, MAX_V);
+    const vy = paused ? 0 : clamp((hand.y - a.y) / dt, -MAX_V, MAX_V);
+    who.throwAt(hand.x, hand.y, vx, vy);
   };
 
   hand.cancel = () => {
     hand.press = null;
     hand.pending = null;
+    for (const fn of cancelHooks) fn();
     const who = hand.holding;
     if (!who) return;
     hand.holding = null;
-    who.throwAt(hand.x, hand.y - 1, 0, 0);
+    who.throwAt(hand.x, hand.y, 0, 0);
   };
 
   const cvs = document.getElementById('room');

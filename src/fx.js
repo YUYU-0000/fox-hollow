@@ -1,6 +1,6 @@
 // 像素粒子与情绪图标特效系统。
 (() => {
-  const { rnd } = Nest;
+  const { rnd, clamp } = Nest;
   const list = [];
 
   // 像素气泡图标点阵。
@@ -18,21 +18,49 @@
     sweat:       [[[1, 0], [0, 1], [1, 1], [2, 1], [0, 2], [1, 2], [2, 2], [1, 3]], '#A8DDF4'],
   };
 
+  function placeOrbit(p) {
+    const o = p.orbit, c = o.at(), a = o.a0 + p.age * (o.speed || 5.0);
+    p.x = clamp(c.x + Math.cos(a) * o.r - 1, 1, 116);
+    p.y = clamp(c.y + Math.sin(a) * o.r * 0.38 - 1, 1, 86);
+  }
+
+  function placeAnchor(p) {
+    const c = p.anchor();
+    const sw = p.sway ? Math.sin(p.age * 3.2) * p.sway * 10 : 0;
+    p.x = clamp(c.x + p.ox + sw, 1, 115);
+    p.y = clamp(c.y + p.oy, 1, 85);
+  }
+
   function add(p) {
-    list.push({ vx: 0, vy: 0, g: 0, age: 0, sway: 0, alpha: 1, layer: 'front', ...p });
+    const item = { vx: 0, vy: 0, g: 0, age: 0, sway: 0, ox: 0, oy: 0, alpha: 1, layer: 'front', ...p };
+    if (item.orbit) placeOrbit(item);
+    else if (item.anchor) placeAnchor(item);
+    list.push(item);
+    return item;
+  }
+
+  // 生成支持固定坐标或锚点跟随的情绪图标参数。
+  function posArgs(a, b, c) {
+    if (typeof a === 'function') return { anchor: a, ox: b || 0, oy: c || 0, x: 0, y: 0 };
+    return { x: a, y: b };
   }
 
   function update(dt) {
     for (const p of list) {
       p.age += dt;
       if (p.orbit) {
-        const o = p.orbit, c = o.at(), a = o.a0 + p.age * 4;
-        p.x = c.x + Math.cos(a) * o.r - 1;
-        p.y = c.y + Math.sin(a) * o.r * 0.4 - 1;
+        placeOrbit(p);
+        continue;
+      }
+      if (p.anchor) {
+        p.vy += p.g * dt;
+        p.ox += p.vx * dt;
+        p.oy += p.vy * dt;
+        placeAnchor(p);
         continue;
       }
       p.vy += p.g * dt;
-      p.x += p.vx * dt + (p.sway ? Math.sin(p.age * 3) * p.sway : 0);
+      p.x += (p.vx + (p.sway ? Math.sin(p.age * 3) * p.sway * 50 : 0)) * dt;
       p.y += p.vy * dt;
       if (p.floor && p.y >= p.floor) { p.y = p.floor; p.vx = p.vy = p.g = 0; }
     }
@@ -44,7 +72,10 @@
 
   function alphaOf(p) {
     const r = p.age / Math.max(0.001, p.life);
-    let a = p.glyph ? Math.max(0, 1 - r) : (r > 0.65 ? Math.max(0, (1 - r) / 0.35) : 1);
+    let a = p.orbit
+      ? (r > 0.75 ? Math.max(0, (1 - r) / 0.25) : 1)
+      : p.glyph ? Math.max(0, 1 - r)
+      : (r > 0.65 ? Math.max(0, (1 - r) / 0.35) : 1);
     if (p.fadeIn && r < p.fadeIn) a *= r / p.fadeIn;
     return a * p.alpha;
   }
@@ -58,7 +89,7 @@
       if (p.glyph) {
         const g = GLYPHS[p.glyph];
         if (g) {
-          ctx.fillStyle = g[1];
+          ctx.fillStyle = p.color || g[1];
           const bx = Math.round(p.x), by = Math.round(p.y);
           for (const [dx, dy] of g[0]) ctx.fillRect(bx + dx, by + dy, 1, 1);
         }
@@ -80,27 +111,44 @@
         add({ x: x + side * (3 + Math.random() * 3.5), y: y - 1, vy: -(3 + Math.random() * 4.5), life: 0.36, color: '#C9A37A', alpha: 0.82, lit: true });
       }
     },
-    z(x, y) { add({ x, y, vy: -4.2, life: 2.2, sway: 0.14, glyph: 'z' }); },
-    heart(x, y) { add({ x, y, vy: -4.6, life: 1.8, sway: 0.14, glyph: 'heart' }); },
-    angry(x, y) { add({ x, y, vy: -2.0, life: 1.3, glyph: 'angry' }); },
-    exclaim(x, y) { add({ x, y, vy: -1.8, life: 1.2, glyph: 'exclaim' }); },
-    exclaimRed(x, y) { add({ x, y, vy: -2.2, life: 1.15, glyph: 'exclaim_red' }); },
-    question(x, y) { add({ x, y, vy: -1.5, life: 1.6, glyph: 'question' }); },
-    dots(x, y) { add({ x, y, vy: -1.0, life: 1.9, glyph: 'dots' }); },
-    tilde(x, y) { add({ x, y, vy: -1.8, life: 1.4, sway: 0.08, glyph: 'tilde' }); },
-    star(x, y) { add({ x, y, vy: -3.2, life: 1.4, sway: 0.10, glyph: 'star' }); },
-    note(x, y) { add({ x, y, vx: 1.2, vy: -4.0, life: 1.55, sway: 0.14, glyph: 'note' }); },
-    sweat(x, y) {
-      add({ x, y, vy: 1.8, g: 12, life: 0.95, glyph: 'sweat' });
-      add({ x: x + 1, y: y + 1, vy: 1.8, g: 12, life: 0.95, color: '#EEFAFF', alpha: 0.95, lit: true });
+    z(a, b, c) { add({ ...posArgs(a, b, c), vy: -4.2, life: 2.2, sway: 0.14, glyph: 'z' }); },
+    heart(a, b, c) { add({ ...posArgs(a, b, c), vy: -4.6, life: 1.8, sway: 0.14, glyph: 'heart' }); },
+    angry(a, b, c) { add({ ...posArgs(a, b, c), vy: -2.0, life: 1.3, glyph: 'angry' }); },
+    exclaim(a, b, c) { add({ ...posArgs(a, b, c), vy: -1.8, life: 1.2, glyph: 'exclaim' }); },
+    exclaimRed(a, b, c) { add({ ...posArgs(a, b, c), vy: -2.2, life: 1.15, glyph: 'exclaim_red' }); },
+    question(a, b, c) { add({ ...posArgs(a, b, c), vy: -1.5, life: 1.6, glyph: 'question' }); },
+    dots(a, b, c) { add({ ...posArgs(a, b, c), vy: -1.0, life: 1.9, glyph: 'dots' }); },
+    tilde(a, b, c) { add({ ...posArgs(a, b, c), vy: -1.8, life: 1.4, sway: 0.08, glyph: 'tilde' }); },
+    star(a, b, c) { add({ ...posArgs(a, b, c), vy: -3.2, life: 1.4, sway: 0.10, glyph: 'star' }); },
+    note(a, b, c) { add({ ...posArgs(a, b, c), vx: 1.2, vy: -4.0, life: 1.55, sway: 0.14, glyph: 'note' }); },
+    sweat(a, b, c) {
+      const base = posArgs(a, b, c);
+      add({ ...base, vy: 1.8, g: 12, life: 0.95, glyph: 'sweat' });
+      const hi = typeof a === 'function'
+        ? { anchor: a, ox: (b || 0) + 1, oy: (c || 0) + 1, x: 0, y: 0 }
+        : { x: a + 1, y: b + 1 };
+      add({ ...hi, vy: 1.8, g: 12, life: 0.95, color: '#EEFAFF', alpha: 0.95, lit: true });
     },
-    tear(x, y) { add({ x, y, vy: 3.0, g: 14, life: 0.85, color: '#7AC8F4', alpha: 0.95, lit: true }); },
+    tear(a, b, c) { add({ ...posArgs(a, b, c), vy: 3.0, g: 14, life: 0.85, color: '#7AC8F4', alpha: 0.95, lit: true }); },
     puff(x, y, face = 1) {
       add({ x, y, vx: face * 2.5, vy: -2.2, sway: 0.06, life: 0.85, fadeIn: 0.2, color: '#ECF4FC', alpha: 0.60, lit: true });
     },
-    dizzy(at) {
+    dizzy(at, dur = 1.6) {
+      const live = list.filter((p) => p.tag === 'dizzy');
+      if (live.length === 3) {
+        for (const p of live) {
+          p.orbit.at = at;
+          p.life = Math.max(p.life, p.age + dur);
+        }
+        return;
+      }
+      Nest.fx.clear('dizzy');
+      const cols = ['#FFE47C', '#FFF6BE', '#FFD166'];
       for (let k = 0; k < 3; k++) {
-        add({ x: 0, y: 0, life: 1.5, glyph: 'star', tag: 'dizzy', orbit: { at, a0: (k * Math.PI * 2) / 3, r: 4 } });
+        add({
+          x: 0, y: 0, life: dur, glyph: 'star', color: cols[k], tag: 'dizzy',
+          orbit: { at, a0: (k * Math.PI * 2) / 3, r: 4.5, speed: 5.2 },
+        });
       }
     },
     clear(tag) {

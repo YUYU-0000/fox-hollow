@@ -4,43 +4,42 @@
   const SPOT = Nest.room.SPOT;
 
   function giftReaction(fox, box, kind) {
-    const h = () => fox.head();
     const bx = box.x + box.w / 2, by = box.y;
     if (kind === 'butterfly') {
       return [
         { img: 'walk_1', d: 0.42, dy: (t) => Math.sin((Math.PI * t) / 0.42) * 4.5, fn: () => Nest.fx.flutter(bx, by - 4, ['#B9D4F4', '#FFF1DC', '#F49AA0'], 5) },
-        { img: 'happy_0', d: 1.05, sq: 1.8, fn: () => { Nest.fx.dust(fox.x, fox.floor, 3); Nest.fx.heart(h().x, h().y); } },
+        { img: 'happy_0', d: 1.05, sq: 1.8, fn: () => { Nest.fx.dust(fox.x, fox.floor, 3); fox.emote('heart'); } },
       ];
     }
     if (kind === 'cat') {
-      return [{ img: 'sit_2', d: 1.35, sq: 1.5, fn: () => Nest.fx.heart(h().x, h().y) }];
+      return [{ img: 'sit_2', d: 1.35, sq: 1.5, fn: () => fox.emote('heart') }];
     }
     if (kind === 'apple') {
       return [
         { img: 'chew_0', d: 0.58, sq: 1.4, fn: () => Nest.fx.crumb(fox.x + 5 * fox.face, fox.y - 8, fox.floor, 3, ['#E24C4C', '#F8E098', '#D49A5A'], 120, 0.7) },
-        { img: 'chew_1', d: 0.85, sq: 1.2, fn: () => Nest.fx.tilde(h().x, h().y) },
+        { img: 'chew_1', d: 0.85, sq: 1.2, fn: () => fox.emote('tilde') },
       ];
     }
     if (kind === 'bell') {
-      return [{ img: 'idle_1', d: 1.35, sq: 1.4, fn: () => { Nest.fx.note(h().x, h().y); Nest.fx.sparkle(bx, by - 3, 2); } }];
+      return [{ img: 'idle_1', d: 1.35, sq: 1.4, fn: () => { fox.emote('note'); Nest.fx.sparkle(bx, by - 3, 2); } }];
     }
     if (kind === 'star') {
-      return [{ img: 'sniff_1', d: 1.35, sq: 1.4, fn: () => { Nest.fx.star(h().x, h().y); Nest.fx.sparkle(bx, by - 3, 2); } }];
+      return [{ img: 'sniff_1', d: 1.35, sq: 1.4, fn: () => { fox.emote('star'); Nest.fx.sparkle(bx, by - 3, 2); } }];
     }
     if (kind === 'feather') {
-      return [{ img: 'happy_0', d: 1.35, sq: 1.6, fn: () => { Nest.fx.heart(h().x, h().y); Nest.fx.flutter(bx, by - 5, ['#48B296', '#E8BA4A', '#46B4DC'], 5); } }];
+      return [{ img: 'happy_0', d: 1.35, sq: 1.6, fn: () => { fox.emote('heart'); Nest.fx.flutter(bx, by - 5, ['#48B296', '#E8BA4A', '#46B4DC'], 5); } }];
     }
     if (kind === 'ghost') {
       return [
         { img: 'shock_0', d: 0.45, sq: 2.2, vx: -8 * fox.face, dy: (t) => Math.sin((Math.PI * t) / 0.45) * 3.0, fn: () => {
-          Nest.fx.exclaimRed(h().x, h().y);
-          Nest.fx.sweat(fox.x - 6 * fox.face, fox.y - 15);
+          fox.emote('exclaimRed');
+          fox.emoteSweat(-6 * fox.face, -5);
           Nest.fx.fur(fox.x, fox.y - 9, 4);
         } },
         { img: 'shock_1', d: 1.05, sq: 1.0 },
       ];
     }
-    return [{ img: 'sit_2', d: 1.35, sq: 1.2, fn: () => { Nest.fx.question(h().x, h().y); Nest.fx.sweat(fox.x - 6 * fox.face, fox.y - 15); Nest.fx.sparkle(bx, by - 3, 2); } }];
+    return [{ img: 'sit_2', d: 1.35, sq: 1.2, fn: () => { fox.emote('question'); fox.emoteSweat(-6 * fox.face, -5); Nest.fx.sparkle(bx, by - 3, 2); } }];
   }
 
   class Play {
@@ -102,7 +101,7 @@
       if (this.watchingGiftBox >= 0 && this.watchingGiftBox !== boxIdx) {
         this.openedGiftBox = -1;
         this.watchingGiftBox = -1;
-        if (this.state === 'act') this.idle(0.3);
+        if (this.state === 'act') { this.interrupt(); this.idle(0.3); }
       }
       if (!this.free()) return;
       const seq = ++this.giftSeq;
@@ -118,7 +117,8 @@
     reactToGift(cur) {
       const { box, boxIdx, kind } = cur;
       const dist = Math.hypot(box.x + box.w / 2 - this.x, box.y + box.h - this.y);
-      if (dist > 32 || Nest.roll(0.60, 'giftStay')) {
+      if (dist > 28) return this.glanceAt(box.x + box.w / 2);
+      if (Nest.roll(0.60, 'giftStay')) {
         if (Nest.roll(0.50, 'giftWatch')) {
           this.interrupt();
           return this.watchOpenGift(boxIdx, box, kind);
@@ -158,7 +158,10 @@
                 this.play([
                   { img: 'sit_0', d: 0.35 },
                   { img: 'reach_0', d: 0.24 },
-                  { img: 'reach_1', d: 0.36, sq: 2.0, fn: () => Nest.room.shakeGlobe() },
+                  { img: 'reach_1', d: 0.36, sq: 2.0, fn: () => {
+                    if (Nest.room.curt !== 'open') return this.ensureFloor(() => this.idle(0.3));
+                    Nest.room.shakeGlobe();
+                  } },
                   { img: 'sit_2', d: 1.25 },
                   { img: 'sit_1', d: 0.16 },
                   { img: 'sit_0', d: 0.45 },
@@ -185,7 +188,7 @@
               Nest.scarf.swap();
               Nest.fx.flutter(this.x, this.y - 7, ['#FFF1DC', '#F49AA0', '#B9D4F4'], 5);
             } },
-            { img: 'happy_0', d: 0.55, sq: 1.6, fn: () => Nest.fx.heart(this.head().x, this.head().y) },
+            { img: 'happy_0', d: 0.55, sq: 1.6, fn: () => this.emote('heart') },
           ], this.guard(() => {
             this.jumpTo(SPOT.stumpEntry.x, SPOT.stumpEntry.y, { dur: 0.42, h: 7.5 }, this.guard(() => {
               this.play([
@@ -214,11 +217,10 @@
       const n = Nest.ambient.chaseTarget();
       this.goTo(clamp(n.x - 8, 76, 102), 72, this.guard(() => {
         this.face = n.x >= this.x ? 1 : -1;
-        const h = this.head();
         this.play([
-          { img: 'sniff_0', d: 0.45, sq: 1.2, fn: () => Nest.fx.exclaim(h.x, h.y) },
+          { img: 'sniff_0', d: 0.45, sq: 1.2, fn: () => this.emote('exclaim') },
           { img: 'walk_1', d: 0.36, vx: this.face * 12, dy: (t) => Math.sin((Math.PI * t) / 0.36) * 4.2 },
-          { img: 'sit_2', d: 0.55, sq: 1.6, fn: () => { Nest.fx.dust(this.x, this.floor, 3); Nest.fx.question(this.head().x, this.head().y); } },
+          { img: 'sit_2', d: 0.55, sq: 1.6, fn: () => { Nest.fx.dust(this.x, this.floor, 3); this.emote('question'); } },
           { img: 'sit_0', d: 0.25 },
         ]);
       }));

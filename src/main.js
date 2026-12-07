@@ -10,6 +10,7 @@
   // 场景对象与交互装配。
   const fox = Nest.fox = new Nest.Fox();
   Nest.hand.onDown((x, y) => Nest.food.release(x, y));
+  Nest.hand.onCancel(() => Nest.food.cancelCarry());
   Nest.hand.addHandles(fox, Nest.food.handles, Nest.book.handle, Nest.camera.handle, () => Nest.food.cookieHandles());
   Nest.hand.onClick((x, y) => Nest.gifts.click(x, y));
   Nest.hand.onClick((x, y) => Nest.room.click(x, y));

@@ -9,6 +9,7 @@
   let draggingWin = false;
   cvs.addEventListener('pointerdown', (ev) => {
     if (ev.button !== 0 || !onEdge(ev)) return;
+    Nest.hand.cancel();
     draggingWin = true;
     cvs.setPointerCapture(ev.pointerId);
     desk.grab(ev.screenX, ev.screenY);
@@ -33,6 +34,7 @@
   window.addEventListener('contextmenu', async (ev) => {
     ev.preventDefault();
     Nest.hand.cancel();
+    closeLog();
     menu.hidden = false;
     const r = menu.getBoundingClientRect();
     menu.style.left = Math.min(ev.clientX, innerWidth - r.width - 2) + 'px';

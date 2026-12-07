@@ -41,10 +41,10 @@
           { img: 'write_0', d: 0.36, sq: 0.8 },
           { img: 'write_1', d: 0.38, sq: 1.0 },
           { img: 'write_0', d: 0.34 },
-          { img: 'write_1', d: 0.40, sq: 1.0, fn: () => Nest.fx.dots(this.head().x, this.head().y) },
+          { img: 'write_1', d: 0.40, sq: 1.0, fn: () => this.emote('dots') },
           { img: 'write_0', d: 0.32 },
           { img: 'write_1', d: 0.38, sq: 1.0 },
-          { img: 'happy_0', d: 0.65, sq: 1.5, fn: () => Nest.fx.heart(this.head().x, this.head().y) },
+          { img: 'happy_0', d: 0.65, sq: 1.5, fn: () => this.emote('heart') },
         );
         if (closeAfter) {
           steps.push({ img: 'reach_1', d: 0.28, sq: 1.1, fn: () => { if (B.ready()) B.closeBook(); } });
@@ -91,7 +91,7 @@
           { img: 'reach_0', d: 0.22 },
           { img: 'reach_1', d: 0.30, sq: 1.6, fn: () => { if (C.ready()) C.snap('fox'); else this.gone(); } },
           { img: 'sit_2', d: 0.65, sq: 1.0 },
-          { img: 'happy_1', d: 0.36, dy: (t) => Math.sin((Math.PI * t) / 0.36) * 3.8, fn: () => Nest.fx.heart(this.head().x, this.head().y) },
+          { img: 'happy_1', d: 0.36, dy: (t) => Math.sin((Math.PI * t) / 0.36) * 3.8, fn: () => this.emote('heart') },
           { img: 'happy_0', d: 0.55, sq: 1.4 },
           { img: 'sit_0', d: 0.22, fn: () => { this.usingCamera = null; } },
         ], () => { this.usingCamera = null; });
@@ -106,8 +106,8 @@
       const high = it.bottom() < 64;
       const pose = high ? 'sniff_1' : Nest.pick([['sit_2', 2], ['happy_0', 2]]);
       this.play([
-        { img: pose, d: 0.55, sq: 1.4, fn: () => Nest.fx.star(this.head().x, this.head().y) },
-        { img: 'happy_0', d: 0.70, sq: 1.4, fn: () => Nest.fx.heart(this.head().x, this.head().y) },
+        { img: pose, d: 0.55, sq: 1.4, fn: () => this.emote('star') },
+        { img: 'happy_0', d: 0.70, sq: 1.4, fn: () => this.emote('heart') },
         { img: 'sit_0', d: 0.22 },
       ]);
     }

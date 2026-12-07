@@ -126,9 +126,11 @@
     const fx = x, fy = y - 6;
     const dm = Math.min(Math.hypot(fx - 37, (fy - 77) * 1.15), Math.hypot(fx - 10, (fy - 78) * 1.15));
     const dt = Math.hypot(fx - 101, fy - 36);
-    const warmRim = Math.min(0.42, Math.max(0, 1 - dm / 34) * (0.16 + 0.26 * R.mushK));
+    const dg = Math.hypot(fx - 60.5, (fy - 39.5) * 1.05);
+    const warmRim = Math.min(0.42, Math.max(0, 1 - dm / 34) * (0.05 + 0.37 * R.mushK));
     const treeRim = Math.min(0.32, Math.max(0, 1 - dt / 32) * 0.32) * R.treeK;
-    return { k: Math.max(warmRim, treeRim), color: WARM_RIM };
+    const ghRim = Math.min(0.30, Math.max(0, 1 - dg / 22) * 0.30) * R.ghGlow();
+    return { k: Math.max(warmRim, treeRim, ghRim), color: WARM_RIM };
   }
 
   Nest.light = { at, lit, draw, tint, rimAt };

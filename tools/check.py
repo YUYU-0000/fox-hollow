@@ -18,12 +18,21 @@ RUN = """([steps, mess]) => {
     const at = (x, y) => () => H.down(x, y);
     if (r < 0.34) {
       const b = c.box(), [tx, ty] = spots[Math.floor(Math.random() * spots.length)];
-      plan.push(
-        [i, at((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2)],
-        [i + 8, () => H.move(tx, ty)],
-        [i + 10, () => H.move(tx + rnd(-6, 6), ty + rnd(-6, 6))],
-        [i + 11, () => H.up()],
-      );
+      if (Math.random() < 0.25) {
+        plan.push([i, at((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2)]);
+        for (let a = 0; a < 16; a++) {
+          const ang = (a / 14) * Math.PI * 2;
+          plan.push([i + 6 + a, () => H.move(60 + Math.cos(ang) * 24, 42 + Math.sin(ang) * 18)]);
+        }
+        plan.push([i + 23, () => H.up()]);
+      } else {
+        plan.push(
+          [i, at((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2)],
+          [i + 8, () => H.move(tx, ty)],
+          [i + 10, () => H.move(tx + rnd(-6, 6), ty + rnd(-6, 6))],
+          [i + 11, () => H.up()],
+        );
+      }
     } else if (r < 0.52) {
       const b = c.box();
       plan.push([i, at((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2)], [i + 1, () => H.up()]);

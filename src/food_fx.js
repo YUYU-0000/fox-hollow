@@ -53,6 +53,10 @@
     scoops.push({ sx, sy, x: sx, y: sy, t: 0, dur, targetFn });
   }
 
+  function cancelScoops() {
+    scoops.length = 0;
+  }
+
   function update(dt, plate, mug, onSave) {
     if (plateRefill) {
       plateRefill.t += dt;
@@ -66,8 +70,9 @@
         plateRefill.dropped = true;
         plate.cookies = 3;
         plate.hop = 0.09;
-        Nest.fx.wisp(plate.x + 1.5, plate.y - 1, 0.50, 'back');
-        Nest.fx.wisp(plate.x + 3.5, plate.y - 1, 0.46, 'back');
+        const layer = plate.bottom() >= Nest.room.BOUNDS.floorMin - 2 ? 'front' : 'back';
+        Nest.fx.wisp(plate.x + 1.5, plate.y - 1, 0.50, layer);
+        Nest.fx.wisp(plate.x + 3.5, plate.y - 1, 0.46, layer);
         if (onSave) onSave();
       }
       if (plateRefill.t >= 0.86) {
@@ -83,7 +88,8 @@
       if (mugFill.t >= 1.48) {
         mug.level = 2;
         mug.hop = 0.09;
-        Nest.fx.wisp(mug.x + 2, mug.y - 1, 0.55, 'back');
+        const layer = mug.bottom() >= Nest.room.BOUNDS.floorMin - 2 ? 'front' : 'back';
+        Nest.fx.wisp(mug.x + 2, mug.y - 1, 0.55, layer);
         mugFill = null;
         if (onSave) onSave();
       }
@@ -202,6 +208,6 @@
   Nest.foodFx = {
     isPlateBusy, isMugBusy,
     startPlateRefill, cancelPlate, startMugRefill, cancelMug,
-    scoopToPaws, update, drawMug, drawPlateExtra, drawOverlay,
+    scoopToPaws, cancelScoops, update, drawMug, drawPlateExtra, drawOverlay,
   };
 })();

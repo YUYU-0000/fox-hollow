@@ -139,7 +139,7 @@
       ];
       const steps = [];
       for (let i = 0; i < n; i++) steps.push(...once);
-      steps.push({ img: 'happy_0', d: 0.65, fn: () => Nest.fx.heart(this.head().x, this.head().y) }, { img: 'sit_0', d: 0.22 });
+      steps.push({ img: 'happy_0', d: 0.65, fn: () => this.emote('heart') }, { img: 'sit_0', d: 0.22 });
       this.play(steps);
     }
 
@@ -162,7 +162,7 @@
         this.face = 1;
         this.play([
           { img: 'sniff_0', d: 0.55, sq: 1.0 },
-          { img: 'sniff_1', d: 0.68, sq: 1.4, fn: () => Nest.fx.tilde(this.head().x, this.head().y) },
+          { img: 'sniff_1', d: 0.68, sq: 1.4, fn: () => this.emote('tilde') },
           { img: 'sniff_2', d: 0.55 },
           { img: 'sit_0', d: 0.25 },
         ]);
@@ -176,7 +176,7 @@
         this.play([
           { img: 'sit_0', d: 0.35 }, { img: 'sniff_1', d: 0.55, sq: 1.0 },
           { img: 'sit_2', d: 0.65 },
-          { img: 'happy_0', d: 0.80, sq: 1.5, fn: () => Nest.fx.heart(this.head().x, this.head().y) },
+          { img: 'happy_0', d: 0.80, sq: 1.5, fn: () => this.emote('heart') },
           { img: 'sit_0', d: 0.22 },
         ]);
       }));
@@ -201,7 +201,7 @@
         this.face = -1;
         this.play([
           { img: 'sit_0', d: 0.28 }, { img: 'reach_0', d: 0.75, sq: 1.2 },
-          { img: 'sit_2', d: 0.55, fn: () => Nest.fx.dots(this.head().x, this.head().y) },
+          { img: 'sit_2', d: 0.55, fn: () => this.emote('dots') },
           { img: 'sit_0', d: 0.25 },
         ]);
       }));
@@ -218,18 +218,21 @@
     mushChanged(bright) {
       if (!bright && this.warming && this.state === 'act') {
         this.interrupt();
-        const h = this.head();
-        return this.play([{ img: 'sit_2', d: 0.45, sq: 1.2, fn: () => Nest.fx.question(h.x, h.y) }, { img: 'sit_0', d: 0.25 }]);
+        return this.play([{ img: 'sit_2', d: 0.45, sq: 1.2, fn: () => this.emote('question') }, { img: 'sit_0', d: 0.25 }]);
       }
       if (bright && this.shivering && this.state === 'idle') return this.warmMush();
       this.glanceAt(37);
     }
 
     curtainChanged(curt) {
+      if (curt === 'closed' && this.onHighSpot() && !['held', 'fall'].includes(this.state)) {
+        this.interrupt();
+        this.emote('question');
+        return this.ensureFloor(() => this.idle(0.4));
+      }
       if (curt === 'closed' && this.watching && this.state === 'act') {
         this.interrupt();
-        const h = this.head();
-        return this.play([{ img: 'sit_2', d: 0.5, sq: 1.0, fn: () => Nest.fx.dots(h.x, h.y) }, { img: 'sit_0', d: 0.2 }]);
+        return this.play([{ img: 'sit_2', d: 0.5, sq: 1.0, fn: () => this.emote('dots') }, { img: 'sit_0', d: 0.2 }]);
       }
       this.glanceAt(24);
     }
@@ -242,7 +245,7 @@
       if (!this.watching) return;
       this.sawStar = true;
       this.perk(10);
-      Nest.fx.exclaim(this.head().x, this.head().y);
+      this.emote('exclaim');
     }
 
     noteRoughThrow(hardest) {
@@ -250,8 +253,7 @@
       this.roughThrows = this.roughThrows.filter((t) => Nest.clock - t < 20).concat(Nest.clock);
       if (this.roughThrows.length < 4) return false;
       this.roughThrows = [];
-      const h = this.head();
-      Nest.fx.angry(h.x, h.y);
+      this.emote('angry');
       this.goTo(this.x < 60 ? rnd(80, X_MAX) : rnd(X_MIN, 45), clamp(this.y, Y_BACK + 4, Y_FRONT));
       return true;
     }
@@ -263,19 +265,18 @@
       this.interrupt();
       if (this.pokeNight()) return;
       if (this.onHighSpot()) return this.ensureFloor(() => this.idle(0.3));
-      const h = this.head();
       this.pokes = this.pokes.filter((t) => Nest.clock - t < 2.5).concat(Nest.clock);
       if (this.pokes.length >= 4) {
         this.pokes = [];
-        Nest.fx.angry(h.x, h.y);
+        this.emote('angry');
         return this.goTo(this.x < 60 ? rnd(80, X_MAX) : rnd(X_MIN, 45), clamp(this.y, Y_BACK + 4, Y_FRONT));
       }
       if (this.shivering) {
         this.cold = Math.max(0, this.cold - 12);
-        return this.play([{ img: 'happy_0', d: 0.85, sq: 1.4, fn: () => Nest.fx.heart(h.x, h.y) }, { img: 'sit_0', d: 0.2 }]);
+        return this.play([{ img: 'happy_0', d: 0.85, sq: 1.4, fn: () => this.emote('heart') }, { img: 'sit_0', d: 0.2 }]);
       }
       const how = Nest.pick([['love', 4], ['tilt', 2.4], ['binky', 2], ['groom', 1.6]], 'poke');
-      if (how === 'love') return this.play([{ img: 'happy_0', d: 0.85, sq: 1.6, fn: () => Nest.fx.heart(h.x, h.y) }, { img: 'sit_0', d: 0.2 }]);
+      if (how === 'love') return this.play([{ img: 'happy_0', d: 0.85, sq: 1.6, fn: () => this.emote('heart') }, { img: 'sit_0', d: 0.2 }]);
       if (how === 'tilt') return this.play([{ img: 'sit_2', d: 0.75, sq: 1.2 }, { img: 'sit_0', d: 0.2 }]);
       this[how]();
     }

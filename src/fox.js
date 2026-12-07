@@ -1,4 +1,4 @@
-// 狐狸体态，步态，拎起物理，跳跃和绘制。
+// 狐狸体态，步态，拎起物理，转圈眩晕，跳跃和绘制。
 (() => {
   const { rnd, clamp } = Nest;
   const X_MIN = 12, X_MAX = 108, Y_BACK = 70, Y_FRONT = 84;
@@ -47,6 +47,12 @@
       this.pinVx = 0; this.pinVy = 0;
       this.heldLast = null;
       this.heldFxT = 0;
+      this.dizzyT = 0;
+      this.spinRef = null;
+      this.spinDir = null;
+      this.spinAng = 0;
+      this.spinDist = 0;
+      this.spinIdle = 0;
       this.rimK = 0;
       this.rimColor = null;
       this.task = 0;
@@ -69,6 +75,10 @@
     guard(fn) { const task = this.task; return (...a) => { if (this.task === task) fn(...a); }; }
     asleep() { return this.state === 'sleep'; }
     onHighSpot() { return this.y < Y_BACK - 2; }
+    inHollow() {
+      const b = Nest.room.SPOT.bed;
+      return !['held', 'fall', 'jump'].includes(this.state) && Math.hypot(this.x - b.x, this.y - b.y) < 11;
+    }
 
     idle(wait) {
       this.setState('idle');
@@ -108,7 +118,7 @@
       return this.look('sit_0');
     }
 
-    // 离开高处回到地板。
+    // 离开高处或树洞回到地板。
     ensureFloor(then) {
       if (!this.onHighSpot()) return then();
       if (this.y < 52) {
@@ -118,6 +128,12 @@
       } else {
         this.jumpTo(41, 74, { dur: 0.44, h: 7.5 }, this.guard(then));
       }
+    }
+
+    exitHollow(then) {
+      if (!this.inHollow()) return then();
+      const entry = Nest.room.SPOT.stumpEntry;
+      this.jumpTo(entry.x, entry.y, { dur: 0.42, h: 7.5 }, this.guard(then));
     }
 
     // 蹦跳移动。
@@ -132,6 +148,7 @@
         if (Math.abs(this.tx - this.x) > 0.5) this.face = this.tx > this.x ? 1 : -1;
       };
       if (this.onHighSpot()) return this.ensureFloor(go);
+      if (!allowStump && this.inHollow()) return this.exitHollow(go);
       go();
     }
 
@@ -251,7 +268,56 @@
       return steps;
     }
 
-    head() { return { x: this.x + this.face * 2, y: this.y - 16 }; }
+    // 情绪符号跟随锚点。
+    heldPos() {
+      const rad = (this.ang * Math.PI) / 180;
+      return {
+        x: this.x + Math.sin(rad) * 4.5 + this.wig,
+        y: this.y + (1 - Math.cos(rad)) * 1.5,
+      };
+    }
+
+    bodyAnchor() {
+      if (this.state === 'held') return this.heldPos();
+      const dy = this.state === 'hop' || this.state === 'act' ? -this.liftNow() : 0;
+      return { x: this.x + this.wig, y: this.y + dy - 10 };
+    }
+
+    head() {
+      if (this.state === 'held') {
+        const p = this.heldPos();
+        return { x: p.x + this.face * 2, y: p.y - 6 };
+      }
+      if (this.state === 'sleep') return { x: this.x + this.wig + this.face * 3, y: this.y - 12 };
+      const dy = this.state === 'hop' || this.state === 'act' ? -this.liftNow() : 0;
+      return { x: this.x + this.wig + this.face * 2, y: this.y + dy - 16 };
+    }
+
+    dizzyAnchor() {
+      if (this.state === 'held') {
+        const p = this.heldPos();
+        return { x: p.x, y: p.y - 5 };
+      }
+      const dy = this.state === 'hop' || this.state === 'act' ? -this.liftNow() : 0;
+      return { x: this.x + this.wig, y: this.y + dy - 15 };
+    }
+
+    emote(kind, ox = 0, oy = 0) {
+      if (Nest.fx[kind]) Nest.fx[kind](() => this.head(), ox, oy);
+    }
+
+    emoteSweat(ox = -5 * this.face, oy = -2) {
+      Nest.fx.sweat(() => this.bodyAnchor(), ox, oy);
+    }
+
+    emoteTear(ox = 3 * this.face, oy = 3) {
+      Nest.fx.tear(() => this.bodyAnchor(), ox, oy);
+    }
+
+    makeDizzy(sec = 2.6) {
+      this.dizzyT = Math.max(this.dizzyT, sec);
+      Nest.fx.dizzy(() => this.dizzyAnchor(), this.dizzyT);
+    }
 
     // 惯性拎起与单摆物理。
     pickUp() {
@@ -269,12 +335,64 @@
       this.ang = 0; this.angV = 0;
       this.lagY = 3.2; this.lagVy = 1.5;
       this.sq = -0.18; this.sqv = 0;
+      this.x = hx;
+      this.y = hy - 1 + this.lagY;
       this.heldLast = { x: hx, y: hy };
+      this.spinRef = { x: hx, y: hy };
+      this.spinDir = null;
+      this.spinAng = 0;
+      this.spinDist = 0;
+      this.spinIdle = 0;
       this.heldFxT = 0.25;
       this.heldKind = Nest.forced('heldKind', () => Nest.pick(HELD_POOL));
-      const cfg = HELD_CFG[this.heldKind];
-      if (cfg.glyph && this.heldKind !== 'doze') Nest.fx[cfg.glyph](hx + this.face * 2, hy - 6);
-      Nest.fx.clear('dizzy');
+      if (this.dizzyT > 0.2) {
+        Nest.fx.dizzy(() => this.dizzyAnchor(), this.dizzyT);
+      } else {
+        this.dizzyT = 0;
+        Nest.fx.clear('dizzy');
+        const cfg = HELD_CFG[this.heldKind];
+        if (cfg.glyph && this.heldKind !== 'doze') this.emote(cfg.glyph);
+      }
+    }
+
+    // 识别拎起转圈并触发眩晕。
+    updateSpin(dt, hx, hy) {
+      if (!this.spinRef) { this.spinRef = { x: hx, y: hy }; return; }
+      const dx = hx - this.spinRef.x, dy = hy - this.spinRef.y;
+      const step = Math.hypot(dx, dy);
+      if (step >= 2.8) {
+        this.spinIdle = 0;
+        const ux = dx / step, uy = dy / step;
+        if (this.spinDir) {
+          const dot = clamp(this.spinDir.x * ux + this.spinDir.y * uy, -1, 1);
+          const cross = this.spinDir.x * uy - this.spinDir.y * ux;
+          const da = Math.atan2(cross, dot);
+          if (Math.abs(da) < 2.5) {
+            const same = this.spinAng === 0 || Math.sign(da) === Math.sign(this.spinAng);
+            this.spinAng += same ? da : da * 0.75;
+            this.spinDist += step;
+          }
+        }
+        this.spinDir = { x: ux, y: uy };
+        this.spinRef = { x: hx, y: hy };
+      } else {
+        this.spinIdle += dt;
+      }
+
+      if (this.spinIdle > 0.25) {
+        this.spinAng *= Math.exp(-dt * 4.5);
+        this.spinDist *= Math.exp(-dt * 3.0);
+        if (this.spinIdle > 0.45) this.spinDir = null;
+      } else {
+        this.spinAng *= Math.exp(-dt * 0.28);
+      }
+
+      if (Math.abs(this.spinAng) >= 4.7 && this.spinDist >= 28) {
+        this.spinAng = Math.sign(this.spinAng) * 1.2;
+        this.spinDist = 0;
+        this.makeDizzy(2.8);
+        if (this.onJolt) this.onJolt();
+      }
     }
 
     updateHeld(dt) {
@@ -295,30 +413,33 @@
       this.ang = clamp(this.ang + this.angV * dt, -16, 16);
 
       const rebound = -0.18 * Math.exp(-this.t * 5.0) * Math.cos(this.t * 14.5);
-      const breath = this.heldKind === 'doze' ? Math.sin(this.t * 2.2) * 0.04 : 0;
+      const breath = this.heldKind === 'doze' && this.dizzyT <= 0 ? Math.sin(this.t * 2.2) * 0.04 : 0;
       this.sq = clamp(rebound - this.lagY * 0.032 + breath, -0.22, 0.20);
       this.x = hx;
       this.y = hy - 1 + this.lagY;
+
+      const cfg = HELD_CFG[this.heldKind] || HELD_CFG.normal;
+      this.wig = this.dizzyT > 0 ? Math.sin(this.t * 9.0) * 0.7 : Math.sin(this.t * cfg.wigF) * cfg.wigA;
 
       if (this.heldLast) {
         const d = Math.hypot(hx - this.heldLast.x, hy - this.heldLast.y);
         this.heldLast.x = hx; this.heldLast.y = hy;
         if (d > 0.2 && this.onDragged) this.onDragged(d);
       }
+      this.updateSpin(dt, hx, hy);
 
-      const cfg = HELD_CFG[this.heldKind];
+      if (this.dizzyT > 0) return;
+
       this.heldFxT -= dt;
       if (this.heldFxT <= 0) {
-        const rad = (this.ang * Math.PI) / 180;
-        const sx = this.x + Math.sin(rad) * 4.5;
         if (cfg.fx === 'sweat') {
-          Nest.fx.sweat(sx - 5 * this.face, this.y - 2);
+          this.emoteSweat(-5 * this.face, -2);
           this.heldFxT = rnd(0.95, 1.45);
         } else if (cfg.fx === 'tear') {
-          Nest.fx.tear(sx + 3 * this.face, this.y + 3);
+          this.emoteTear(3 * this.face, 3);
           this.heldFxT = rnd(0.70, 1.05);
         } else if (this.heldKind === 'doze') {
-          Nest.fx.z(sx + 3 * this.face, this.y - 5);
+          this.emote('z', this.face, 0);
           this.heldFxT = rnd(1.5, 2.2);
         } else {
           this.heldFxT = 9;
@@ -330,7 +451,9 @@
       const rad = (this.ang * Math.PI) / 180;
       this.setState('fall');
       this.x = clamp(x + Math.sin(rad) * 5, X_MIN, X_MAX);
-      this.y = yTop + 12.5;
+      this.y = yTop + 11.5;
+      const minY = this.x < Nest.room.BOUNDS.stumpX ? 82 : 76;
+      this.floor = clamp(Math.max(this.floor < Y_BACK ? 80 : this.floor, Math.round(this.y)), minY, Y_FRONT);
       this.vx = clamp(vx * 0.55 + this.angV * 0.16, -125, 125);
       this.vy = clamp(vy * 0.45 + this.lagVy * 0.5, -125, 125);
       this.ang = this.angV = 0;
@@ -341,15 +464,18 @@
     }
 
     landFloor() {
-      const minY = this.x < Nest.room.BOUNDS.stumpX ? 82 : 76;
-      return Math.min(Y_FRONT, Math.max(this.floor < Y_BACK ? 80 : this.floor, minY));
+      const ax = this.state === 'held' ? this.heldPos().x : this.x;
+      const minY = ax < Nest.room.BOUNDS.stumpX ? 82 : 76;
+      const prev = this.floor < Y_BACK ? 80 : this.floor;
+      const base = this.state === 'held' ? Math.max(prev, Math.round(this.y + 12.5)) : prev;
+      return clamp(base, minY, Y_FRONT);
     }
 
     updateFall(dt) {
       this.vy += GRAV * dt;
       this.x += this.vx * dt;
       this.y += this.vy * dt;
-      this.vx *= 0.996;
+      this.vx *= Math.pow(0.78, dt);
       if (this.x < X_MIN || this.x > X_MAX) {
         this.x = clamp(this.x, X_MIN, X_MAX);
         this.sqv += Math.min(3.5, Math.abs(this.vx) / 120);
@@ -363,7 +489,7 @@
         if (this.onJolt) this.onJolt();
       }
       const landY = this.landFloor();
-      if (this.y < landY) return;
+      if (this.vy < 0 || this.y < landY) return;
       this.floor = landY;
       this.y = landY;
       this.hardest = Math.max(this.hardest, this.vy);
@@ -375,12 +501,20 @@
         return;
       }
       this.vx = this.vy = 0;
+      if (this.dizzyT > 0.15) {
+        const d = clamp(this.dizzyT, 1.0, 2.0);
+        this.makeDizzy(d + 0.15);
+        return this.play([
+          { img: 'shock_1', d, wig: 0.6 },
+          ...this.settleSteps(),
+        ], () => { this.dizzyT = 0; });
+      }
       if (this.onLanded && this.onLanded(this.hardest)) return;
       if (this.hardest > 145) {
         return this.play([
-          { img: 'shock_1', d: 1.1, fn: () => Nest.fx.dizzy(() => ({ x: this.x, y: this.y - 16 })) },
+          { img: 'shock_1', d: 1.1, wig: 0.5, fn: () => this.makeDizzy(1.5) },
           ...this.settleSteps(),
-        ]);
+        ], () => { this.dizzyT = 0; });
       }
       this.play(this.settleSteps());
     }
@@ -400,10 +534,11 @@
     // 帧更新。
     update(dt) {
       this.updateSquash(dt);
+      if (this.dizzyT > 0 && this.state !== 'fall') this.dizzyT = Math.max(0, this.dizzyT - dt);
       if (!['act', 'jump'].includes(this.state) && this.lift > 0) this.lift = Math.max(0, this.lift - dt * 65);
       this.hook('tick', dt);
 
-      const at = this.state === 'held' ? { x: this.x, y: this.y + 8 } : { x: this.x, y: this.y };
+      const at = this.state === 'held' ? { x: this.heldPos().x, y: this.y + 8 } : { x: this.x, y: this.y };
       const rim = Nest.light.rimAt(at.x, at.y);
       if (rim.k > 0.02) this.rimColor = rim.color;
       this.rimK += (rim.k - this.rimK) * Math.min(1, dt * 3);
@@ -461,7 +596,8 @@
       const dh = Math.max(h - 3, Math.round(h * sy));
       const resized = dw !== w || dh !== h;
       const drawSrc = resized ? Nest.sprite.scale(base, dw, dh) : base;
-      const litIm = Nest.light.lit(drawSrc, ax, ay - 6, 0.62);
+      const sampleY = oyFrac >= 0.99 ? ay - 6 : ay + 4;
+      const litIm = Nest.light.lit(drawSrc, ax, sampleY, 0.62);
 
       ctx.save();
       ctx.translate(Math.round(ax), Math.round(ay));
@@ -490,20 +626,19 @@
 
     drawHeld(ctx) {
       const cfg = HELD_CFG[this.heldKind] || HELD_CFG.normal;
-      let pose = cfg.poses[Math.floor(this.t / cfg.period) % cfg.poses.length];
-      if (this.heldKind === 'normal' && this.t > cfg.shyAt) pose = 'held_2';
+      let pose = this.dizzyT > 0
+        ? (Math.floor(this.t / 0.28) % 2 === 0 ? 'held_freeze_0' : 'held_freeze_1')
+        : cfg.poses[Math.floor(this.t / cfg.period) % cfg.poses.length];
+      if (this.dizzyT <= 0 && this.heldKind === 'normal' && this.t > cfg.shyAt) pose = 'held_2';
       const sq = clamp(this.sq, -0.22, 0.20);
       const sx = (1 + sq * 0.62) * 0.96;
       const sy = (1 - sq * 0.72) * 1.04;
-      const wig = Math.sin(this.t * cfg.wigF) * cfg.wigA;
+      const p = this.heldPos();
       const ground = this.landFloor();
       const up = Math.max(0, ground - (this.y + 13));
-      const rad = (this.ang * Math.PI) / 180;
-      const swingX = Math.sin(rad) * 4.5;
-      const swingY = (1 - Math.cos(rad)) * 1.5;
       ctx.fillStyle = `rgba(0,0,0,${Math.max(0.06, 0.26 - up / 80)})`;
-      ctx.fillRect(Math.round(this.x + swingX) - 4, Math.round(ground), 8, 1);
-      this.drawSprite(ctx, pose, this.x + swingX + wig, this.y + swingY, 0.22, sx, sy, this.face < 0);
+      ctx.fillRect(Math.round(p.x - this.wig) - 4, Math.round(ground), 8, 1);
+      this.drawSprite(ctx, pose, p.x, p.y, 0.22, sx, sy, this.face < 0);
     }
 
     draw(ctx) {
