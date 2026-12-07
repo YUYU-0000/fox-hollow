@@ -11,16 +11,19 @@ from anim_core import (
     GRAV,
     GiftPop,
     compose_frame,
+    draw_stump_scarf_1x,
     ease_out,
     load,
     save_gif,
 )
+import room
+from scarf import SCARF_ORDER
 
 
 # 清晨起床伸懒腰，蹦去地毯歪头。
 def make_daily():
     bg = load('room_day_on_open_bright.png')
-    fox = Fox(23, 82, face=1, pose='sleep_0')
+    fox = Fox(23, 79, face=1, pose='sleep_0')
     fx, amb = Fx(1), Ambient(1)
     frames = []
     stage, st = 'sleep', 0.0
@@ -62,7 +65,7 @@ def make_daily():
                 fox.squish(2.2)
         else:
             fox.pose = 'sit_2' if st < 1.00 else ('sit_1' if st < 1.16 else 'sit_0')
-        frames.append(compose_frame(cv, fox, fx, shadow=(stage != 'sleep')))
+        frames.append(compose_frame(cv, fox, fx, time='day', shadow=(stage != 'sleep')))
     save_gif(frames, 'fox_daily', stage)
 
 
@@ -196,7 +199,7 @@ def make_cocoa_globe():
         else:
             fox.pose = 'sit_2' if st < 1.15 else ('sit_1' if st < 1.32 else 'sit_0')
 
-        frames.append(compose_frame(cv, fox, fx))
+        frames.append(compose_frame(cv, fox, fx, time='dusk'))
     save_gif(frames, 'fox_cocoa_globe', stage)
 
 
@@ -288,7 +291,7 @@ def make_sleep_night():
                 fox.squish(2.4)
             if st >= 0.80:
                 stage, st = 'into_den', 0.0
-                fox.start_jump(23, 82, dur=0.46, h=9.0, pose='walk_1')
+                fox.start_jump(23, 79, dur=0.46, h=9.0, pose='walk_1')
         elif stage == 'into_den':
             if fox.step_jump(fx):
                 stage, st = 'settle', 0.0
@@ -402,6 +405,102 @@ def make_held_happy():
     save_gif(frames, 'fox_held_happy', stage)
 
 
+# 根据心情跑回树洞，轻拽互动并换上树洞底部的围巾。
+def make_swap_scarf():
+    bg = room.render_room('night', True, 'open', True, with_fox=False, scarf_key=None).convert('RGBA')
+    fox = Fox(50, 81, face=-1, pose='sit_0', scarf='blue')
+    stump_scarf = 'plum'
+    fx, amb = Fx(7), Ambient(7)
+    frames = []
+    stage, st = 'think', 0.0
+    swapped = False
+    for f in range(268):
+        sec = f * DT
+        st += DT
+        fox.t += DT
+        cv = bg.copy()
+        amb.step_and_draw(cv, fx, sec, star_t=1.2)
+        s_dy = 0
+
+        if stage == 'think':
+            fox.pose = 'sit_2' if st > 0.45 else ('sit_1' if 0.22 < st < 0.36 else 'sit_0')
+            if int(st * FPS) == 10:
+                fx.dots(fox.x - 4, fox.y - 17)
+            if int(st * FPS) == 22:
+                fox.squish(2.0)
+                fx.exclaim(fox.x - 2, fox.y - 17)
+            if st >= 1.35:
+                stage, st = 'to_stump', 0.0
+        elif stage == 'to_stump':
+            if fox.step_hop_to(35, 81, 'hop'):
+                stage, st = 'hop_in', 0.0
+                fox.start_jump(25, 80, dur=0.42, h=6.5, pose='walk_1')
+        elif stage == 'hop_in':
+            if fox.step_jump(fx):
+                stage, st = 'sniff_scarf', 0.0
+                fox.face = -1
+                fox.pose = 'sniff_0'
+        elif stage == 'sniff_scarf':
+            fox.pose = 'sniff_0' if st < 0.35 else ('sniff_1' if st < 0.78 else 'sniff_2')
+            if int(st * FPS) == 8:
+                fox.squish(1.6)
+            if st >= 1.05:
+                stage, st = 'tug_scarf', 0.0
+        elif stage == 'tug_scarf':
+            fox.pose = 'reach_0' if st < 0.25 else ('reach_1' if st < 0.85 else 'groom_0')
+            if (0.30 <= st <= 0.46) or (0.58 <= st <= 0.74):
+                s_dy = -1
+            if int(st * FPS) in (6, 12):
+                fox.squish(2.2)
+                fx.sparkle(22, 77, 2)
+            if st >= 1.05:
+                stage, st = 'swap_hop', 0.0
+                fox.state = 'binky'
+                fox.squish(-2.6)
+        elif stage == 'swap_hop':
+            k = min(1.0, st / 0.56)
+            fox.lift = math.sin(k * math.pi) * 5.0
+            fox.pose = 'happy_1' if k < 0.55 else 'happy_0'
+            if k >= 0.45 and not swapped:
+                swapped = True
+                fox.scarf, stump_scarf = stump_scarf, fox.scarf
+                fx.sparkle(23, 73, 5)
+                fx.heart(24, 63)
+            if 0.45 <= k <= 0.62:
+                s_dy = -1
+            if k >= 1.0:
+                fox.lift = 0.0
+                fox.state = 'idle'
+                fox.squish(4.0)
+                fx.dust(fox.x, fox.ground, 3)
+                fox.face = 1
+                stage, st = 'admire', 0.0
+        elif stage == 'admire':
+            fox.pose = 'groom_0' if st < 0.35 else ('groom_1' if st < 0.72 else 'happy_0')
+            if int(st * FPS) == 14:
+                fox.squish(2.0)
+                fx.sparkle(26, 72, 2)
+            if st >= 1.05:
+                stage, st = 'hop_out', 0.0
+                fox.start_jump(41, 81, dur=0.44, h=7.5, pose='walk_1')
+        elif stage == 'hop_out':
+            if fox.step_jump(fx):
+                stage, st = 'to_rug', 0.0
+        elif stage == 'to_rug':
+            if fox.step_hop_to(52, 81, 'hop'):
+                stage, st = 'show_off', 0.0
+                fox.squish(2.4)
+                fx.heart(fox.x + 2, fox.y - 18)
+        else:
+            if int(st * FPS) in (18, 38):
+                fox.squish(2.4)
+            fox.pose = 'happy_0' if st < 0.55 else ('happy_1' if st < 1.10 else 'sit_2')
+
+        draw_stump_scarf_1x(cv, stump_scarf, dy=s_dy, time='night', mush_bright=True, tree_on=True, curt='open')
+        frames.append(compose_frame(cv, fox, fx, shadow=(stage not in ('sniff_scarf', 'tug_scarf', 'swap_hop', 'admire'))))
+    save_gif(frames, 'fox_swap_scarf', stage, extra_scarves=SCARF_ORDER)
+
+
 SCENES = (
     make_daily,
     make_unbox,
@@ -409,6 +508,7 @@ SCENES = (
     make_cold_warm,
     make_sleep_night,
     make_held_happy,
+    make_swap_scarf,
 )
 
 

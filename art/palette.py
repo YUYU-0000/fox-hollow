@@ -116,17 +116,17 @@ def rows_to_rgba(rows, pal, alpha_map=None):
     return grid_to_image([list(r) for r in rows], pal, alpha_map)
 
 
-# 生成靠近暖光时的边缘反光贴图。
+# 只取橙毛上沿轮廓作为反光遮罩，不压到眼睛，腮红和蓝围巾。
 def rim_image(g):
     h, w = len(g), len(g[0])
     im = Image.new('RGBA', (w, h), (0, 0, 0, 0))
     px = im.load()
     for y in range(h):
         for x in range(w):
-            if g[y][x] in '.O':
+            if g[y][x] not in ('F', 'f'):
                 continue
             top_edge = y == 0 or g[y - 1][x] in '.O'
-            right_edge = x == w - 1 or g[y][x + 1] in '.O'
-            if top_edge or right_edge:
-                px[x, y] = (255, 240, 198, 130 if top_edge else 90)
+            back_edge = x == 0 or (g[y][x - 1] in '.O' and (y == 0 or g[y - 1][x - 1] in '.O'))
+            if top_edge or back_edge:
+                px[x, y] = (255, 255, 255, 255)
     return im

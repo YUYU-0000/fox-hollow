@@ -3,6 +3,7 @@ from PIL import Image
 import math, os, random
 
 from palette import ASSETS_DIR, PREV_DIR
+from scarf import SCARF_POS, recolor_fox_scarf
 
 W, H = 120, 90
 SCALE = 4
@@ -125,24 +126,142 @@ def draw_cursor(overlay, x, y):
                 px[ix + c, iy + r] = (28, 28, 40, 255) if ch == 'o' else (255, 255, 255, 255)
 
 
-def calc_rim(cx, cy, mush_bright=True, tree_on=True):
-    fx, fy = cx, cy - 7
-    r = 0.0
-    if mush_bright:
-        d1 = math.hypot(fx - 37, fy - 77)
-        d2 = math.hypot(fx - 10, fy - 78)
-        r = max(r, max(0.0, 1.0 - min(d1, d2) / 36.0) * 0.85)
-    if tree_on:
-        dt = math.hypot(fx - 101, fy - 42)
-        r = max(r, max(0.0, 1.0 - dt / 42.0) * 0.68)
-    return r
+# 计算狐狸所在位置的房间环境明暗和柔和毛边反光。
+def sample_light(cx, cy, time='night', mush_bright=True, tree_on=True, curt='open'):
+    fx, fy = cx, cy - 6
+    amb_lit = {
+        'day':   (1.04, 1.03, 1.02),
+        'dusk':  (0.94, 0.90, 0.96),
+        'night': (0.52, 0.56, 0.76),
+    }
+    amb_dim = {
+        'day':   (1.02, 1.01, 1.00),
+        'dusk':  (0.80, 0.78, 0.88),
+        'night': (0.36, 0.39, 0.56),
+    }
+    amb_open = amb_lit[time] if (mush_bright or tree_on) else amb_dim[time]
+    amb = tuple(a * (0.76 if time in ('day', 'dusk') else 0.80) for a in amb_open) if curt == 'closed' else amb_open
+
+    d1 = math.hypot(fx - 37, (fy - 77) * 1.15)
+    d2 = math.hypot(fx - 10, (fy - 78) * 1.15)
+    dm = min(d1, d2)
+    dt = math.hypot(fx - 101, fy - 36)
+    km = max(0.0, 1.0 - dm / 54.0) ** 1.5 * 0.58 if mush_bright else max(0.0, 1.0 - dm / 26.0) ** 1.5 * 0.24
+    kt = max(0.0, 1.0 - dt / 34.0) ** 1.4 * 0.24 if tree_on else 0.0
+    warm = min(1.0, km + kt * 0.6)
+
+    if amb_open[0] < 1.0:
+        lm = max(0.0, 1.0 - dm / 66.0) ** 0.9 if mush_bright else max(0.0, 1.0 - dm / 30.0) ** 0.9 * 0.38
+        lt = max(0.0, 1.0 - dt / 30.0) * 0.30 if tree_on else 0.0
+        lift = min(1.0, lm * 0.85 + lt)
+    else:
+        lift = 0.0
+    m = tuple(a + max(0.0, 1.0 - o) * lift for a, o in zip(amb, amb_open))
+
+    # 靠近暖光或白天窗前斜光时，只在毛边上叠一层淡淡反光。
+    warm_rim = min(0.42, max(0.0, 1.0 - dm / 34.0) * (0.42 if mush_bright else 0.16))
+    tree_rim = min(0.32, max(0.0, 1.0 - dt / 32.0) * 0.32) if tree_on else 0.0
+    dy = cy - 63
+    in_sun = time == 'day' and curt == 'open' and dy >= 0 and (8 + dy * 0.65 <= cx <= 38 + dy * 1.15)
+    sun_rim = 0.26 if in_sun else 0.0
+    if max(warm_rim, tree_rim) >= sun_rim:
+        rim_k, rim_col = max(warm_rim, tree_rim), (255, 206, 134)
+    else:
+        rim_k, rim_col = sun_rim, (255, 224, 170)
+    return warm, m, rim_k, rim_col
 
 
-# 在四倍画布上做最近邻弹性缩放，保持五官清晰。
-def draw_fox_4x(big_canvas, pose, ax, ay, flip=False, sx=1.0, sy=1.0, rim_alpha=0.0, oy_frac=1.0):
-    sp = load_up(f'fox_{pose}.png')
+# 按房间环境光柔和着色狐狸贴图，再叠上淡淡的毛边反光。
+def tint_sprite(im, warm, m, strength=0.38):
+    w = warm * 0.42 * strength
+    mr = 1.0 + (m[0] - 1.0) * strength
+    mg = 1.0 + (m[1] - 1.0) * strength
+    mb = 1.0 + (m[2] - 1.0) * strength
+    if w < 0.01 and abs(mr - 1.0) < 0.01 and abs(mg - 1.0) < 0.01 and abs(mb - 1.0) < 0.01:
+        return im
+    out = im.copy()
+    px = out.load()
+    for y in range(out.height):
+        for x in range(out.width):
+            r, g, b, a = px[x, y]
+            if a == 0:
+                continue
+            r = r + (255 - r) * w
+            g = g + (192 - g) * w
+            b = b + (102 - b) * w
+            px[x, y] = (min(255, int(r * mr)), min(255, int(g * mg)), min(255, int(b * mb)), a)
+    return out
+
+
+# 按房间同款光照公式给树洞底部的围巾贴图着色并叠加到画面上。
+def draw_stump_scarf_1x(bg_1x, scarf_key, dx=0, dy=0, time='night', mush_bright=True, tree_on=True, curt='open'):
+    if not scarf_key:
+        return
+    sp = load(f'stump_scarf_{scarf_key}.png')
+    amb_lit = {
+        'day':   (1.04, 1.03, 1.02),
+        'dusk':  (0.94, 0.90, 0.96),
+        'night': (0.52, 0.56, 0.76),
+    }
+    amb_dim = {
+        'day':   (1.02, 1.01, 1.00),
+        'dusk':  (0.80, 0.78, 0.88),
+        'night': (0.36, 0.39, 0.56),
+    }
+    amb_open = amb_lit[time] if (mush_bright or tree_on) else amb_dim[time]
+    amb = tuple(a * (0.76 if time in ('day', 'dusk') else 0.80) for a in amb_open) if curt == 'closed' else amb_open
+    x0, y0 = SCARF_POS[0] + dx, SCARF_POS[1] + dy
+    spx = sp.load()
+    bpx = bg_1x.load()
+    for sy in range(sp.height):
+        for sx in range(sp.width):
+            r, g, b, al = spx[sx, sy]
+            if al < 128:
+                continue
+            x, y = x0 + sx, y0 + sy
+            if not (0 <= x < W and 0 <= y < H):
+                continue
+            d1 = ((x - 37) ** 2 + ((y - 77) * 1.15) ** 2) ** 0.5
+            d2 = ((x - 10) ** 2 + ((y - 78) * 1.15) ** 2) ** 0.5
+            dm = min(d1, d2)
+            km = max(0.0, 1.0 - dm / 54.0) ** 1.5 * 0.58 if mush_bright else max(0.0, 1.0 - dm / 26.0) ** 1.5 * 0.24
+            dg = ((x - 60) ** 2 + (y - 38) ** 2) ** 0.5
+            kg = max(0.0, 1.0 - dg / 18.0) ** 1.5 * 0.22
+            dt = ((x - 101) ** 2 + (y - 36) ** 2) ** 0.5
+            ds = ((x - 101) ** 2 + (y - 11) ** 2) ** 0.5
+            kt = max(0.0, 1.0 - dt / 34.0) ** 1.4 * 0.26 if tree_on else 0.0
+            ks = max(0.0, 1.0 - ds / 10.0) ** 1.5 * 0.24 if tree_on else 0.0
+            warm = min(1.0, km + kg + kt * 0.6)
+            r = min(255, int(r + (255 - r) * warm * 0.52))
+            g = min(255, int(g + (192 - g) * warm * 0.38))
+            b = min(255, int(b + (102 - b) * warm * 0.16))
+            if amb_open[0] < 1.0:
+                lm = max(0.0, 1.0 - dm / 66.0) ** 0.9 if mush_bright else max(0.0, 1.0 - dm / 30.0) ** 0.9 * 0.38
+                lt = (max(0.0, 1.0 - dt / 30.0) * 0.30 + ks) if tree_on else 0.0
+                lg = max(0.0, 1.0 - dg / 20.0) * 0.22
+                lift = min(1.0, lm * 0.85 + lt + lg)
+            else:
+                lift = 0.0
+            m = [a + max(0.0, 1.0 - o) * lift for a, o in zip(amb, amb_open)]
+            nr, ng, nb = min(255, int(r * m[0])), min(255, int(g * m[1])), min(255, int(b * m[2]))
+            if time == 'day' and curt == 'open' and y >= 63:
+                t = y - 63
+                if 8 + t * 0.65 <= x <= 38 + t * 1.15:
+                    nr = min(255, int(nr * 1.08 + 6))
+                    ng = min(255, int(ng * 1.09 + 7))
+                    nb = min(255, int(nb * 1.12 + 9))
+            bpx[x, y] = (nr, ng, nb, 255)
+
+
+# 在四倍画布上做最近邻弹性缩放，保持五官清晰和柔和光影。
+def draw_fox_4x(big_canvas, pose, ax, ay, flip=False, sx=1.0, sy=1.0,
+                time='night', mush_bright=True, tree_on=True, curt='open', oy_frac=1.0, scarf=None):
+    warm, m, rim_k, rim_col = sample_light(ax, ay, time, mush_bright, tree_on, curt)
+    base_sp = recolor_fox_scarf(load(f'fox_{pose}.png'), scarf)
+    sp = tint_sprite(base_sp, warm, m)
     if flip:
         sp = sp.transpose(Image.FLIP_LEFT_RIGHT)
+    sp = sp.resize((sp.width * SCALE, sp.height * SCALE), Image.NEAREST)
     bw, bh = sp.width, sp.height
     dw = max(4, int(round(bw * sx)))
     dh = max(4, int(round(bh * sy)))
@@ -151,16 +270,16 @@ def draw_fox_4x(big_canvas, pose, ax, ay, flip=False, sx=1.0, sy=1.0, rim_alpha=
     left = int(round(ax * SCALE - dw * 0.5))
     top = int(round(ay * SCALE - dh * oy_frac))
     big_canvas.paste(sp, (left, top), sp)
-    if rim_alpha > 0.05:
+    if rim_k > 0.03:
         rm = load_up(f'fox_{pose}_rim.png')
         if flip:
             rm = rm.transpose(Image.FLIP_LEFT_RIGHT)
         if dw != bw or dh != bh:
             rm = rm.resize((dw, dh), Image.NEAREST)
-        rm = rm.copy()
-        a = rm.getchannel('A').point(lambda v: int(v * min(1.0, rim_alpha)))
-        rm.putalpha(a)
-        big_canvas.paste(rm, (left, top), rm)
+        col_im = Image.new('RGBA', rm.size, rim_col + (255,))
+        a = rm.getchannel('A').point(lambda v: int(v * rim_k))
+        col_im.putalpha(a)
+        big_canvas.paste(col_im, (left, top), col_im)
 
 
 # 粒子系统。
@@ -370,14 +489,15 @@ class GiftPop:
         self.entries = alive
 
 
-# 狐狸角色控制器，管理弹簧，蹦走和跳跃。
+# 狐狸角色控制器，管理弹簧，蹦走，跳跃和身上围巾配色。
 class Fox:
-    def __init__(self, x, y, face=1, pose='sit_0'):
+    def __init__(self, x, y, face=1, pose='sit_0', scarf=None):
         self.x = float(x)
         self.y = float(y)
         self.ground = float(y)
         self.face = face
         self.pose = pose
+        self.scarf = scarf
         self.sq = 0.0
         self.sqv = 0.0
         self.wig = 0.0
@@ -476,7 +596,7 @@ class Fox:
         if shadow and self.state != 'held':
             draw_shadow(bg_1x, self.x, self.ground, self.lift)
 
-    def draw_body_4x(self, big_canvas, mush_bright=True, tree_on=True, oy_frac=1.0):
+    def draw_body_4x(self, big_canvas, time='night', mush_bright=True, tree_on=True, curt='open', oy_frac=1.0):
         self.update_spring()
         if self.state == 'held':
             sx = (1.0 + self.sq * 0.78) * 0.95
@@ -501,18 +621,23 @@ class Fox:
             flip=(self.face < 0),
             sx=sx,
             sy=sy,
-            rim_alpha=calc_rim(self.x, self.y, mush_bright=mush_bright, tree_on=tree_on),
+            time=time,
+            mush_bright=mush_bright,
+            tree_on=tree_on,
+            curt=curt,
             oy_frac=oy_frac,
+            scarf=self.scarf,
         )
 
 
 # 合成单帧四倍画面。
-def compose_frame(bg_1x, fox, fx, mush_bright=True, tree_on=True, shadow=True, oy_frac=1.0, cursor=None):
+def compose_frame(bg_1x, fox, fx, time='night', mush_bright=True, tree_on=True, curt='open',
+                  shadow=True, oy_frac=1.0, cursor=None):
     fx.step()
     fx.draw(bg_1x, layer='back')
     fox.draw_shadow_1x(bg_1x, shadow=shadow)
     big = bg_1x.convert('RGB').resize((W * SCALE, H * SCALE), Image.NEAREST)
-    fox.draw_body_4x(big, mush_bright=mush_bright, tree_on=tree_on, oy_frac=oy_frac)
+    fox.draw_body_4x(big, time=time, mush_bright=mush_bright, tree_on=tree_on, curt=curt, oy_frac=oy_frac)
     ov = Image.new('RGBA', (W, H), (0, 0, 0, 0))
     fx.draw(ov, layer='front')
     if cursor is not None:
@@ -522,24 +647,32 @@ def compose_frame(bg_1x, fox, fx, mush_bright=True, tree_on=True, shadow=True, o
     return big
 
 
-# 全片共用固定调色盘，保留狐狸和道具原色，保证背景不闪烁。
-def build_master_palette(frames):
+# 全片共用固定调色盘，保留狐狸，围巾和道具原色，保证背景不闪烁。
+def build_master_palette(frames, extra_scarves=None):
     picks = (frames[0], frames[len(frames) // 3], frames[(len(frames) * 2) // 3], frames[-1])
     sw, sh = W * 2, H * 2
-    strip = Image.new('RGB', (sw * len(picks) + 128, sh), (48, 32, 22))
+    extra_w = 256 if extra_scarves else 128
+    strip = Image.new('RGB', (sw * len(picks) + extra_w, sh), (48, 32, 22))
     for i, fr in enumerate(picks):
         strip.paste(fr.resize((sw, sh), Image.NEAREST), (i * sw, 0))
     ox = sw * len(picks)
     for k, name in enumerate(('fox_sit_0.png', 'fox_happy_0.png', 'fox_cold_0.png', 'feather.png', 'ghost.png')):
         sp = load(name).resize((64, 64), Image.NEAREST)
         strip.paste(sp, (ox + (k % 2) * 64, (k // 2) * 60), sp)
+    if extra_scarves:
+        sx = ox + 128
+        for i, sk in enumerate(extra_scarves):
+            fsp = recolor_fox_scarf(load('fox_sit_0.png'), sk).resize((48, 48), Image.NEAREST)
+            strip.paste(fsp, (sx + (i % 2) * 60, (i // 2) * 84), fsp)
+            ssp = load(f'stump_scarf_{sk}.png').resize((45, 18), Image.NEAREST)
+            strip.paste(ssp, (sx + (i % 2) * 60, (i // 2) * 84 + 52), ssp)
     return strip.quantize(colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
 
 
-def save_gif(frames, name, end_stage):
+def save_gif(frames, name, end_stage, extra_scarves=None):
     os.makedirs(PREV_DIR, exist_ok=True)
     out = os.path.join(PREV_DIR, f'{name}.gif')
-    master = build_master_palette(frames)
+    master = build_master_palette(frames, extra_scarves=extra_scarves)
     pal_frames = [fr.quantize(palette=master, dither=Image.Dither.NONE) for fr in frames]
     pal_frames[0].save(
         out,

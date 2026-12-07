@@ -7,6 +7,7 @@ import room
 import fox_poses
 import props
 import room_fx
+import scarf
 
 
 # 导出默认房间，全部 24 种状态底图和状态拼图。
@@ -120,7 +121,7 @@ def export_fox_and_props():
     # 在空房间里摆出代表动作，方便查看整体比例。
     base = room.render_room('night', True, 'open', True, with_fox=False).convert('RGBA')
     placements = (
-        ('sleep_0', 15, 65),
+        ('sleep_0', 15, 63),
         ('idle_0',  48, 69),
         ('sit_2',   67, 71),
         ('walk_1',  93, 70),
@@ -161,10 +162,60 @@ def export_fx():
     sheet.save(os.path.join(PREV_DIR, 'room_fx.png'))
 
 
+# 导出四种树洞围巾贴图和狐狸换色预览图。
+def export_scarves():
+    os.makedirs(ASSETS_DIR, exist_ok=True)
+    os.makedirs(PREV_DIR, exist_ok=True)
+
+    for k in scarf.SCARF_ORDER:
+        scarf.get_stump_scarf(k).save(os.path.join(ASSETS_DIR, f'stump_scarf_{k}.png'))
+
+    scale = 5
+    crop = (6, 58, 44, 85)
+    cw = (crop[2] - crop[0]) * scale
+    ch = (crop[3] - crop[1]) * scale
+    font = load_font(15)
+    small = load_font(13)
+    bg = (36, 24, 18)
+
+    # 每行展示一种围巾的树洞铺法，以及狐狸戴上同款围巾的四个姿态。
+    pose_keys = ('sit_0', 'happy_0', 'walk_1', 'sleep_0')
+    pscale = 6
+    pw = 16 * pscale
+    sheet_w = 20 + cw + 18 + len(pose_keys) * (pw + 12) + 12
+    sheet_h = 40 + len(scarf.SCARF_ORDER) * (ch + 32) + 12
+    sheet = Image.new('RGB', (sheet_w, sheet_h), bg)
+    d = ImageDraw.Draw(sheet)
+    d.text((20, 10), '树洞底部围巾', fill=(255, 232, 184), font=small)
+    d.text((20 + cw + 18, 10), '小狐狸换上同款围巾', fill=(255, 232, 184), font=small)
+
+    for r, k in enumerate(scarf.SCARF_ORDER):
+        oy = 36 + r * (ch + 32)
+        name = scarf.SCARF_STYLES[k]['name']
+        tag = f'{r + 1}. {name}' + ('（默认）' if k == scarf.DEFAULT_STUMP_SCARF else '')
+        d.text((20, oy), tag, fill=(248, 234, 212), font=font)
+
+        stump_im = room.render_room('night', True, 'open', True, with_fox=False, scarf_key=k)
+        stump_big = stump_im.crop(crop).resize((cw, ch), Image.NEAREST)
+        sheet.paste(stump_big, (20, oy + 22))
+
+        px0 = 20 + cw + 18
+        for c, pk in enumerate(pose_keys):
+            box_x = px0 + c * (pw + 12)
+            box_y = oy + 22 + (ch - pw) // 2
+            d.rectangle((box_x, box_y, box_x + pw - 1, box_y + pw - 1), fill=(58, 40, 30))
+            sp = scarf.recolor_fox_scarf(fox_poses.get_sprite(pk), k)
+            big = sp.resize((sp.width * pscale, sp.height * pscale), Image.NEAREST)
+            sheet.paste(big, (box_x, box_y), big)
+
+    sheet.save(os.path.join(PREV_DIR, 'scarf_styles.png'))
+
+
 def export_all():
     export_room()
     export_fox_and_props()
     export_fx()
+    export_scarves()
 
 
 if __name__ == '__main__':
