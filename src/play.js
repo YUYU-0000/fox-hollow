@@ -47,7 +47,10 @@
       this.openedGiftBox = -1;
       this.watchingGiftBox = -1;
       this.giftSeq = 0;
+      this.giftBurstUntil = 0;
       this.giftCoolUntil = 0;
+      this.scarfBurstUntil = 0;
+      this.scarfCoolUntil = 0;
     }
 
     stop() {
@@ -103,12 +106,16 @@
         this.watchingGiftBox = -1;
         if (this.state === 'act') { this.interrupt(); this.idle(0.3); }
       }
-      if (!this.free()) return;
+      const now = Nest.clock;
+      const inBurst = now < this.giftBurstUntil;
+      this.giftBurstUntil = now + 12;
+      if (inBurst || now < this.giftCoolUntil || !this.free()) return;
       const seq = ++this.giftSeq;
-      Nest.after(0.45, () => {
-        if (seq !== this.giftSeq || !this.free() || Nest.clock < this.giftCoolUntil) return;
+      Nest.after(0.55, () => {
+        if (seq !== this.giftSeq || !this.free()) return;
         const cur = Nest.gifts.current();
-        if (!cur || !Nest.roll(0.22, 'giftNotice')) return;
+        if (!cur) { this.giftBurstUntil = 0; return; }
+        if (!Nest.roll(0.30, 'giftNotice')) return;
         this.giftCoolUntil = Nest.clock + Nest.rnd(24, 38);
         this.reactToGift(cur);
       }, this);
@@ -117,8 +124,8 @@
     reactToGift(cur) {
       const { box, boxIdx, kind } = cur;
       const dist = Math.hypot(box.x + box.w / 2 - this.x, box.y + box.h - this.y);
-      if (dist > 28) return this.glanceAt(box.x + box.w / 2);
-      if (Nest.roll(0.60, 'giftStay')) {
+      if (dist > 32) return this.glanceAt(box.x + box.w / 2);
+      if (Nest.roll(0.50, 'giftStay')) {
         if (Nest.roll(0.50, 'giftWatch')) {
           this.interrupt();
           return this.watchOpenGift(boxIdx, box, kind);
@@ -199,8 +206,12 @@
     }
 
     stumpScarfChanged() {
-      if (!this.free()) return;
-      if (Nest.roll(0.35, 'scarfNotice')) {
+      const now = Nest.clock;
+      const inBurst = now < this.scarfBurstUntil;
+      this.scarfBurstUntil = now + 10;
+      if (inBurst || now < this.scarfCoolUntil || !this.free()) return;
+      if (Nest.roll(0.28, 'scarfNotice')) {
+        this.scarfCoolUntil = now + Nest.rnd(22, 34);
         this.interrupt();
         this.swapScarf();
       } else {

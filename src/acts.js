@@ -209,7 +209,11 @@
 
     // 环境响应。
     glanceAt(tx) {
-      if (this.sleepBusy() || this.state !== 'idle' || Nest.clock < this.envCoolUntil || !Nest.roll(0.36, 'envGlance')) return;
+      if (this.sleepBusy() || this.state !== 'idle' || Nest.clock < this.envCoolUntil) return;
+      if (!Nest.roll(0.30, 'envGlance')) {
+        this.envCoolUntil = Nest.clock + rnd(6, 10);
+        return;
+      }
       this.envCoolUntil = Nest.clock + rnd(14, 22);
       this.face = tx >= this.x ? 1 : -1;
       this.play([{ img: 'idle_1', d: 0.24, sq: 1.0 }, { img: 'sit_2', d: 0.55 }, { img: 'sit_0', d: 0.2 }]);
@@ -220,7 +224,7 @@
         this.interrupt();
         return this.play([{ img: 'sit_2', d: 0.45, sq: 1.2, fn: () => this.emote('question') }, { img: 'sit_0', d: 0.25 }]);
       }
-      if (bright && this.shivering && this.state === 'idle') return this.warmMush();
+      if (bright && this.shivering && this.state === 'idle' && Nest.roll(0.65, 'warmNotice')) return this.warmMush();
       this.glanceAt(37);
     }
 
