@@ -76,6 +76,10 @@ def put_eye(g, x, y, kind, blush=None):
     elif kind == 'shut':
         g[y + 1][x] = 'E'
         g[y + 1][x + 1] = 'E'
+    elif kind == 'shock':
+        g[y - 1][x + 1] = 'E'
+        g[y][x] = 'E'
+        g[y + 1][x + 1] = 'E'
     if blush and y + 2 < len(g) and x - 2 >= 0:
         if g[y + 2][x - 2] == 'P':
             g[y + 2][x - 2] = blush

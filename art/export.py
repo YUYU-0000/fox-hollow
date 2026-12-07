@@ -84,14 +84,20 @@ def export_fox_and_props():
             d.text((x + 4, 5), f'{i + 1}.{label}', fill=(246, 231, 210), font=font)
         strip.save(os.path.join(PREV_DIR, f'{gkey}.png'))
 
-    p_card = Image.new('RGB', (200, top_h + 90), bg)
+    cols = 4
+    rows = (len(props.PROP_LABELS) + cols - 1) // cols
+    cell_w, cell_h = 104, 108
+    p_card = Image.new('RGB', (16 + cols * cell_w, 16 + rows * cell_h), bg)
     d = ImageDraw.Draw(p_card)
     for i, (pk, label) in enumerate(props.PROP_LABELS):
+        r, c = divmod(i, cols)
+        ox = 12 + c * cell_w
+        oy = 10 + r * cell_h
         im = props.get_prop(pk)
-        big = im.resize((im.width * scale, im.height * scale), Image.NEAREST)
-        ox = 16 + i * 96
-        d.text((ox, 5), label, fill=(246, 231, 210), font=font)
-        p_card.paste(big, (ox + (72 - big.width) // 2, top_h + (80 - big.height) // 2), big)
+        sc = 4 if max(im.width, im.height) >= 12 else scale
+        big = im.resize((im.width * sc, im.height * sc), Image.NEAREST)
+        d.text((ox + 6, oy), label, fill=(246, 231, 210), font=font)
+        p_card.paste(big, (ox + (cell_w - 8 - big.width) // 2, oy + 22 + (76 - big.height) // 2), big)
     p_card.save(os.path.join(PREV_DIR, 'props.png'))
 
     f_im = props.get_prop('feather')
@@ -142,7 +148,12 @@ def export_fx():
     os.makedirs(ASSETS_DIR, exist_ok=True)
     os.makedirs(PREV_DIR, exist_ok=True)
 
-    for k in room_fx.FX_SPRITES:
+    for old_i in range(4):
+        old_p = os.path.join(ASSETS_DIR, f'gift_open_{old_i}.png')
+        if os.path.exists(old_p):
+            os.remove(old_p)
+
+    for k in room_fx.ALL_FX_KEYS:
         room_fx.get_fx(k).save(os.path.join(ASSETS_DIR, f'{k}.png'))
 
     scale = 8

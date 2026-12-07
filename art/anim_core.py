@@ -2,8 +2,9 @@
 from PIL import Image
 import math, os, random
 
-from palette import ASSETS_DIR, PREV_DIR
-from scarf import SCARF_POS, recolor_fox_scarf
+from palette import ASSETS_DIR, FOX_PAL, PREV_DIR, hx
+from props import FLOAT_PROPS, SELF_LIT_PROPS
+from scarf import SCARF_POS, SCARF_STYLES, recolor_fox_scarf
 
 W, H = 120, 90
 SCALE = 4
@@ -47,11 +48,17 @@ BOXES = (
 )
 
 GLYPHS = {
-    'heart':   (((0, 0), (2, 0), (0, 1), (1, 1), (2, 1), (1, 2)), (240, 122, 142)),
-    'z':       (((0, 0), (1, 0), (2, 0), (1, 1), (0, 2), (1, 2), (2, 2)), (232, 236, 255)),
-    'exclaim': (((0, 0), (0, 1), (0, 2), (0, 4)), (255, 232, 146)),
-    'dots':    (((0, 0), (2, 0), (4, 0)), (236, 230, 218)),
-    'tilde':   (((0, 1), (1, 0), (2, 1), (3, 0)), (248, 238, 224)),
+    'heart':       (((0, 0), (2, 0), (0, 1), (1, 1), (2, 1), (1, 2)), (240, 122, 142)),
+    'z':           (((0, 0), (1, 0), (2, 0), (1, 1), (0, 2), (1, 2), (2, 2)), (232, 236, 255)),
+    'exclaim':     (((0, 0), (0, 1), (0, 2), (0, 4)), (255, 232, 146)),
+    'exclaim_red': (((0, 0), (0, 1), (0, 2), (0, 4)), (232, 84, 78)),
+    'question':    (((0, 0), (1, 0), (2, 0), (2, 1), (1, 2), (1, 4)), (248, 248, 255)),
+    'dots':        (((0, 0), (2, 0), (4, 0)), (236, 230, 218)),
+    'tilde':       (((0, 1), (1, 0), (2, 1), (3, 0)), (248, 238, 224)),
+    'angry':       (((0, 0), (2, 0), (1, 1), (0, 2), (2, 2)), (228, 82, 74)),
+    'star':        (((1, 0), (0, 1), (1, 1), (2, 1), (1, 2)), (255, 228, 124)),
+    'note':        (((1, 0), (2, 0), (1, 1), (1, 2), (0, 2), (0, 3), (1, 3)), (255, 226, 134)),
+    'sweat':       (((1, 0), (0, 1), (1, 1), (2, 1), (0, 2), (1, 2), (2, 2), (1, 3)), (168, 221, 244)),
 }
 
 
@@ -323,6 +330,54 @@ class Fx:
     def exclaim(self, x, y):
         self.add(x, y, vy=-1.8, life=1.2, glyph='exclaim')
 
+    def exclaim_red(self, x, y):
+        self.add(x, y, vy=-2.2, life=1.15, glyph='exclaim_red')
+
+    def question(self, x, y):
+        self.add(x, y, vy=-1.5, life=1.6, glyph='question')
+
+    def angry(self, x, y):
+        self.add(x, y, vy=-2.0, life=1.3, glyph='angry')
+
+    def star(self, x, y):
+        self.add(x, y, vy=-3.2, sway=0.10, life=1.4, glyph='star')
+
+    def note(self, x, y):
+        self.add(x, y, vx=1.2, vy=-4.0, sway=0.14, life=1.55, glyph='note')
+
+    # 冒冷汗下滑水滴，参考小鱼项目的冷汗和泪滴重力效果。
+    def sweat(self, x, y):
+        self.add(x, y, vy=1.8, g=12.0, life=0.95, glyph='sweat')
+        self.add(x + 1, y + 1, vy=1.8, g=12.0, life=0.95, color=(238, 250, 255), alpha=0.95)
+
+    # 啃咬苹果或饼干时蹦出的小碎屑。
+    def crumb(self, x, y, floor_y, cols=((226, 76, 76), (248, 224, 152), (212, 154, 90))):
+        for i in range(3):
+            self.add(
+                x + self.rng.uniform(-1.5, 2.0), y,
+                vx=self.rng.uniform(-6.0, 6.0), vy=-self.rng.uniform(6.0, 13.0),
+                g=110.0, life=1.0, floor=floor_y - 1, color=cols[i % len(cols)],
+            )
+
+    # 吓一跳炸毛时飘起的小撮橙白绒毛。
+    def fur(self, x, y, n=4):
+        cols = ((240, 138, 58), (255, 241, 220), (200, 104, 36))
+        for i in range(n):
+            self.add(
+                x + self.rng.uniform(-4.5, 4.5), y + self.rng.uniform(-3.0, 2.0),
+                vx=self.rng.uniform(-7.0, 7.0), vy=-self.rng.uniform(5.0, 11.0),
+                g=12.0, sway=0.18, life=self.rng.uniform(0.95, 1.45), color=cols[i % 3],
+            )
+
+    # 追蝴蝶或拨羽毛时飘散的柔光微粒。
+    def flutter(self, x, y, cols=((185, 212, 244), (255, 241, 220), (244, 154, 160)), n=5):
+        for i in range(n):
+            self.add(
+                x + self.rng.uniform(-5.0, 5.0), y + self.rng.uniform(-4.0, 2.0),
+                vx=self.rng.uniform(-4.0, 4.0), vy=-self.rng.uniform(3.5, 8.0),
+                sway=0.16, life=self.rng.uniform(0.85, 1.35), color=cols[i % len(cols)],
+            )
+
     def dots(self, x, y):
         self.add(x, y, vy=-1.0, life=1.9, glyph='dots')
 
@@ -425,7 +480,7 @@ class Ambient:
                         blend_px(canvas, x, y, col, 0.88)
 
 
-# 礼盒开关控制器，彩蛋在盒顶浮起轻晃。
+# 礼盒开关控制器，三拍侧翻盒盖，彩蛋贴近盒口探出。
 class GiftPop:
     OPEN_DUR = 0.36
     CLOSE_DUR = 0.27
@@ -441,7 +496,7 @@ class GiftPop:
         bx, by, bw, bh = BOXES[box_idx]
         self.entries.append({
             'idx': box_idx, 'box': (bx, by, bw, bh), 'item': item_name,
-            'phase': 'open', 't': 0.0, 'spark_t': 0.45,
+            'phase': 'open', 't': 0.0, 'spark_t': 0.40,
         })
         fx.sparkle(bx + bw * 0.5, by - 1, 2)
 
@@ -460,10 +515,10 @@ class GiftPop:
                 e['t'] = 0.0
             elif e['phase'] == 'show':
                 e['spark_t'] -= DT
-                if e['spark_t'] <= 0:
-                    e['spark_t'] = 0.90
+                if e['item'] in SELF_LIT_PROPS and e['spark_t'] <= 0:
+                    e['spark_t'] = 0.65
                     bx, by, bw, _ = e['box']
-                    fx.sparkle(bx + bw * 0.5, by - 4, 1)
+                    fx.sparkle(bx + bw * 0.5, by - 3, 1)
             elif e['phase'] == 'close' and e['t'] >= self.CLOSE_DUR:
                 continue
 
@@ -474,19 +529,136 @@ class GiftPop:
             )
             ease = ease_out(p)
             bx, by, bw, _ = e['box']
-            lid = load(f'gift_open_{e["idx"]}.png')
-            paste_alpha(canvas, lid, bx, by, min(1.0, p * 2.5))
+            beat = 0 if p < 0.30 else (1 if p < 0.62 else 2)
+            lid = load(f'gift_lid{e["idx"]}_{beat}.png')
+            paste_alpha(canvas, lid, bx - 2, by - 3, min(1.0, p * 2.5))
 
             if p > 0.15:
                 im = load(f'{e["item"]}.png')
+                x0, y0, x1, y1 = im.getbbox() or (0, 0, im.width, im.height)
+                vis_h = y1 - y0
+                is_float = e['item'] in FLOAT_PROPS
                 vis = min(1.0, (p - 0.15) / 0.85)
-                bob = math.sin(e['t'] * 3.4) * 0.8 if e['phase'] == 'show' else 0.0
-                hover = ease * 3.0 + bob
-                ix = bx + (bw - im.width) * 0.5
-                iy = by - im.height * (0.4 + 0.6 * ease) - hover
-                paste_alpha(canvas, im, ix, iy, vis)
+                bob = math.sin(e['t'] * 4.0) * 0.6 if (e['phase'] == 'show' and is_float) else 0.0
+                hover = ease * (1.5 if is_float else 1.0) + bob
+                ix = clamp(bx + bw * 0.5 - (x0 + x1) * 0.5, 0.0, float(W - x1))
+                iy = by - y1 + vis_h * (1.0 - (0.4 + 0.6 * ease)) - hover
+                alpha = vis * (0.82 if e['item'] == 'ghost' else 1.0)
+                paste_alpha(canvas, im, ix, iy, alpha)
             alive.append(e)
         self.entries = alive
+
+
+# 八种礼盒产出的专属反应剧本，每次开盒只稳稳触发一个清晰神态和对应特效，不反复抽动。
+GIFT_REACTIONS = {
+    'butterfly': (
+        {'pose': 'walk_1',  'dur': 0.42, 'hop': 4.5, 'fx': ('flutter_blue',)},
+        {'pose': 'happy_0', 'dur': 1.15, 'sq': 2.0, 'glyph': 'heart'},
+    ),
+    'cat': (
+        {'pose': 'sit_2',   'dur': 1.45, 'sq': 1.6, 'glyph': 'heart'},
+    ),
+    'apple': (
+        {'pose': 'chew_0',  'dur': 0.60, 'sq': 1.5, 'fx': ('crumb',)},
+        {'pose': 'chew_1',  'dur': 0.90, 'sq': 1.2, 'glyph': 'tilde'},
+    ),
+    'bell': (
+        {'pose': 'idle_1',  'dur': 1.45, 'sq': 1.5, 'glyph': 'note', 'fx': ('box_sparkle',)},
+    ),
+    'star': (
+        {'pose': 'sniff_1', 'dur': 1.45, 'sq': 1.5, 'glyph': 'star', 'fx': ('box_sparkle',)},
+    ),
+    'feather': (
+        {'pose': 'happy_0', 'dur': 1.45, 'sq': 1.8, 'glyph': 'heart', 'fx': ('flutter_teal',)},
+    ),
+    'ghost': (
+        {'pose': 'shock_0', 'dur': 0.45, 'sq': 2.6, 'glyph': 'exclaim_red', 'fx': ('sweat', 'fur')},
+        {'pose': 'shock_1', 'dur': 1.15, 'sq': 1.0},
+    ),
+    'sparkles': (
+        {'pose': 'sit_2',   'dur': 1.45, 'sq': 1.2, 'glyph': 'question', 'fx': ('sweat', 'box_sparkle')},
+    ),
+}
+
+
+# 礼盒反应播放器，按步骤驱动姿态，微跳，表情，冷汗和多种粒子特效。
+class GiftReactor:
+    def __init__(self):
+        self.steps = ()
+        self.idx = 0
+        self.t = 0.0
+        self.box_idx = 0
+        self.entered = False
+
+    def start(self, item_name, box_idx):
+        self.steps = GIFT_REACTIONS.get(item_name, GIFT_REACTIONS['feather'])
+        self.idx = 0
+        self.t = 0.0
+        self.box_idx = box_idx
+        self.entered = False
+
+    def _trigger_fx(self, tag, fox, fx):
+        bx, by, bw, _ = BOXES[self.box_idx]
+        if tag == 'box_sparkle':
+            fx.sparkle(bx + bw * 0.5, by - 3, 3)
+        elif tag == 'head_sparkle':
+            fx.sparkle(fox.x + 2 * fox.face, fox.y - 15, 4)
+        elif tag == 'head_star':
+            fx.star(fox.x - 4 * fox.face, fox.y - 16)
+        elif tag == 'sweat':
+            fx.sweat(fox.x - 6 * fox.face, fox.y - 15)
+        elif tag == 'fur':
+            fx.fur(fox.x, fox.y - 9, 4)
+        elif tag == 'crumb':
+            fx.crumb(fox.x + 5 * fox.face, fox.y - 9, fox.ground)
+        elif tag == 'flutter_blue':
+            fx.flutter(bx + bw * 0.5, by - 4, ((185, 212, 244), (255, 241, 220), (244, 154, 160)), 5)
+        elif tag == 'flutter_teal':
+            fx.flutter(bx + bw * 0.5, by - 5, ((72, 178, 150), (232, 186, 74), (70, 180, 220)), 5)
+
+    def step(self, fox, fx):
+        if self.idx >= len(self.steps):
+            fox.wig = 0.0
+            fox.lift = 0.0
+            if fox.state == 'binky':
+                fox.state = 'idle'
+            return True
+        cur = self.steps[self.idx]
+        if not self.entered:
+            self.entered = True
+            if 'sq' in cur:
+                fox.squish(cur['sq'])
+            if 'glyph' in cur:
+                getattr(fx, cur['glyph'])(fox.x + 2 * fox.face, fox.y - 17)
+            for tag in cur.get('fx', ()):
+                self._trigger_fx(tag, fox, fx)
+
+        self.t += DT
+        fox.pose = cur['pose']
+        fox.wig = round(math.sin(self.t * 26.0)) * cur['wig'] if 'wig' in cur else 0.0
+        if 'hop' in cur:
+            k = min(1.0, self.t / cur['dur'])
+            fox.state = 'binky'
+            fox.lift = math.sin(k * math.pi) * cur['hop']
+            if k > 0.55:
+                fox.pose = 'happy_1'
+        else:
+            if fox.state == 'binky':
+                fox.state = 'idle'
+            fox.lift = 0.0
+
+        if self.t >= cur['dur']:
+            if 'hop' in cur:
+                fox.lift = 0.0
+                fox.state = 'idle'
+                fx.dust(fox.x, fox.ground, 3)
+            self.idx += 1
+            self.t = 0.0
+            self.entered = False
+            if self.idx >= len(self.steps):
+                fox.wig = 0.0
+                return True
+        return False
 
 
 # 狐狸角色控制器，管理弹簧，蹦走，跳跃和身上围巾配色。
@@ -647,32 +819,58 @@ def compose_frame(bg_1x, fox, fx, time='night', mush_bright=True, tree_on=True, 
     return big
 
 
-# 全片共用固定调色盘，保留狐狸，围巾和道具原色，保证背景不闪烁。
-def build_master_palette(frames, extra_scarves=None):
+# 全片共用固定调色盘，底图自动分配色彩并把狐狸，围巾，道具和特效原色锁定进调色盘，避免偏色和背景闪烁。
+def build_master_palette(frames, extra_scarves=None, extra_props=None):
+    pinned = []
+    seen = set()
+
+    def pin(rgb):
+        t = (int(rgb[0]), int(rgb[1]), int(rgb[2]))
+        if t not in seen:
+            seen.add(t)
+            pinned.append(t)
+
+    for c in FOX_PAL.values():
+        pin(hx(c))
+    for _, col in GLYPHS.values():
+        pin(col)
+    pin((238, 250, 255))
+    if extra_scarves:
+        for sk in extra_scarves:
+            for c in SCARF_STYLES[sk]['fox']:
+                pin(hx(c))
+            for c in SCARF_STYLES[sk]['stump'].values():
+                pin(hx(c))
+    if extra_props:
+        for pk in extra_props:
+            im = load(f'{pk}.png')
+            for y in range(im.height):
+                for x in range(im.width):
+                    r, g, b, a = im.getpixel((x, y))
+                    if a > 128:
+                        pin((r, g, b))
+
+    pinned = pinned[:64]
+    bg_slots = 256 - len(pinned)
     picks = (frames[0], frames[len(frames) // 3], frames[(len(frames) * 2) // 3], frames[-1])
     sw, sh = W * 2, H * 2
-    extra_w = 256 if extra_scarves else 128
-    strip = Image.new('RGB', (sw * len(picks) + extra_w, sh), (48, 32, 22))
+    strip = Image.new('RGB', (sw * len(picks), sh), (48, 32, 22))
     for i, fr in enumerate(picks):
         strip.paste(fr.resize((sw, sh), Image.NEAREST), (i * sw, 0))
-    ox = sw * len(picks)
-    for k, name in enumerate(('fox_sit_0.png', 'fox_happy_0.png', 'fox_cold_0.png', 'feather.png', 'ghost.png')):
-        sp = load(name).resize((64, 64), Image.NEAREST)
-        strip.paste(sp, (ox + (k % 2) * 64, (k // 2) * 60), sp)
-    if extra_scarves:
-        sx = ox + 128
-        for i, sk in enumerate(extra_scarves):
-            fsp = recolor_fox_scarf(load('fox_sit_0.png'), sk).resize((48, 48), Image.NEAREST)
-            strip.paste(fsp, (sx + (i % 2) * 60, (i // 2) * 84), fsp)
-            ssp = load(f'stump_scarf_{sk}.png').resize((45, 18), Image.NEAREST)
-            strip.paste(ssp, (sx + (i % 2) * 60, (i // 2) * 84 + 52), ssp)
-    return strip.quantize(colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+    q = strip.quantize(colors=bg_slots, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+    pal = list(q.getpalette()[:bg_slots * 3])
+    for r, g, b in pinned:
+        pal.extend((r, g, b))
+    pal.extend([0] * (768 - len(pal)))
+    master = Image.new('P', (1, 1))
+    master.putpalette(pal)
+    return master
 
 
-def save_gif(frames, name, end_stage, extra_scarves=None):
+def save_gif(frames, name, end_stage, extra_scarves=None, extra_props=None):
     os.makedirs(PREV_DIR, exist_ok=True)
     out = os.path.join(PREV_DIR, f'{name}.gif')
-    master = build_master_palette(frames, extra_scarves=extra_scarves)
+    master = build_master_palette(frames, extra_scarves=extra_scarves, extra_props=extra_props)
     pal_frames = [fr.quantize(palette=master, dither=Image.Dither.NONE) for fr in frames]
     pal_frames[0].save(
         out,

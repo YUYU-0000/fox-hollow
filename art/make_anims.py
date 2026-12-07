@@ -10,6 +10,7 @@ from anim_core import (
     Fx,
     GRAV,
     GiftPop,
+    GiftReactor,
     compose_frame,
     draw_stump_scarf_1x,
     ease_out,
@@ -69,74 +70,74 @@ def make_daily():
     save_gif(frames, 'fox_daily', stage)
 
 
-# 圣诞树下依次打开红白礼盒。
-def make_unbox():
+# 按顺序走去礼盒并触发每种道具的专属反应。
+def run_unbox_plan(plan, out_name, seed, total_frames):
     bg = load('room_night_on_open_bright.png')
-    fox = Fox(78, 70, face=1, pose='sit_0')
-    fx, amb, gifts = Fx(2), Ambient(2), GiftPop()
+    fox = Fox(plan[0][0], 70, face=1, pose='sit_0')
+    fx, amb, gifts, reactor = Fx(seed), Ambient(seed), GiftPop(), GiftReactor()
     frames = []
-    stage, st = 'calm_start', 0.0
-    for f in range(254):
+    idx = 0
+    stage, st = 'start', 0.0
+    for f in range(total_frames):
         sec = f * DT
         st += DT
         fox.t += DT
         cv = bg.copy()
         amb.step_and_draw(cv, fx, sec, star_t=0.45)
 
-        if stage == 'calm_start':
-            fox.pose = 'sit_1' if 0.35 < st < 0.50 else 'sit_0'
-            if st >= 0.85:
-                stage, st = 'open_red', 0.0
-        elif stage == 'open_red':
-            fox.pose = 'reach_0' if st < 0.25 else 'reach_1'
-            if int(st * FPS) == 5:
-                fox.squish(2.6)
-                gifts.open(0, 'feather', fx)
-            if st >= 0.65:
-                stage, st = 'react_red', 0.0
-                fox.squish(2.0)
-                fx.heart(fox.x + 2, fox.y - 17)
-        elif stage == 'react_red':
-            if st < 0.55:
-                fox.pose = 'sniff_1'
-            else:
-                fox.pose = 'happy_0' if int((st - 0.55) * 1.8) % 2 == 0 else 'happy_1'
-                if int((st - 0.55) * FPS) in (1, 22):
-                    fox.squish(2.8)
-            if st >= 2.25:
-                stage, st = 'to_white', 0.0
-                gifts.close(0)
-        elif stage == 'to_white':
-            if fox.step_hop_to(102, 70, 'hop'):
-                stage, st = 'open_white', 0.0
-                fox.pose = 'sit_0'
-        elif stage == 'open_white':
-            if st < 0.30:
-                fox.pose = 'sit_0'
-            elif st < 0.72:
-                fox.pose = 'reach_1'
-                if int(st * FPS) == 6:
-                    fox.squish(2.6)
-                    gifts.open(3, 'ghost', fx)
-            else:
-                stage, st = 'react_ghost', 0.0
-                fox.squish(3.4)
-                fx.exclaim(fox.x + 2, fox.y - 17)
+        if stage == 'start':
+            fox.pose = 'sit_1' if 0.22 < st < 0.36 else 'sit_0'
+            if st >= 0.55:
+                stage, st = 'open', 0.0
+        elif stage == 'hop':
+            tx = plan[idx][0]
+            if fox.step_hop_to(tx, 70, 'hop'):
+                fox.face = 1
+                stage, st = 'open', 0.0
+        elif stage == 'open':
+            fox.pose = 'reach_0' if st < 0.20 else 'reach_1'
+            if int(st * FPS) == 4:
+                fox.squish(2.2)
+                gifts.open(plan[idx][1], plan[idx][2], fx)
+            if st >= 0.50:
+                stage, st = 'react', 0.0
+                reactor.start(plan[idx][2], plan[idx][1])
+        elif stage == 'react':
+            if reactor.step(fox, fx):
+                if idx + 1 < len(plan):
+                    gifts.close(plan[idx][1])
+                    idx += 1
+                    stage, st = 'hop', 0.0
+                else:
+                    stage, st = 'done', 0.0
         else:
-            if st < 0.80:
-                fox.pose = 'sniff_2'
-            elif st < 1.00:
-                fox.pose = 'sit_1'
-            elif st < 2.15:
-                fox.pose = 'sit_2'
-                if int((st - 1.00) * FPS) == 1:
-                    fx.dots(fox.x + 2, fox.y - 17)
-            else:
-                fox.pose = 'happy_0' if int((st - 2.15) * 2.2) % 2 == 0 else 'happy_1'
+            fox.pose = 'sit_1' if 0.40 < st < 0.56 else 'sit_0'
 
         gifts.update_and_draw(cv, fx)
         frames.append(compose_frame(cv, fox, fx))
-    save_gif(frames, 'fox_unbox_feather', stage)
+    save_gif(frames, out_name, stage, extra_props=tuple(p[2] for p in plan))
+
+
+# 拆礼盒第一组，展示小蝴蝶，红苹果，空盒星光和黑猫四种反应。
+def make_unbox():
+    plan = (
+        (76,  0, 'butterfly'),
+        (84,  1, 'apple'),
+        (96,  2, 'sparkles'),
+        (102, 3, 'cat'),
+    )
+    run_unbox_plan(plan, 'fox_unbox_feather', seed=2, total_frames=320)
+
+
+# 拆礼盒第二组，展示孔雀羽毛，许愿星，金铃铛和小幽灵四种反应。
+def make_unbox_more():
+    plan = (
+        (76,  0, 'feather'),
+        (84,  1, 'star'),
+        (96,  2, 'bell'),
+        (102, 3, 'ghost'),
+    )
+    run_unbox_plan(plan, 'fox_unbox_more', seed=8, total_frames=320)
 
 
 # 闻热可可，跳上窗台拍水晶球看雪。
@@ -504,6 +505,7 @@ def make_swap_scarf():
 SCENES = (
     make_daily,
     make_unbox,
+    make_unbox_more,
     make_cocoa_globe,
     make_cold_warm,
     make_sleep_night,

@@ -685,6 +685,45 @@ HAPPY_1 = [
     "................",
 ]
 
+# 惊吓动作，配合尖角朝左惊吓眼使用。
+SHOCK_0 = [
+    "................",
+    "................",
+    ".........F..F...",
+    ".........FFFF...",
+    "........FFFFFF..",
+    "........FFFFFFF.",
+    "........FPWWWWE.",
+    ".........WWWW...",
+    ".W......BBBB....",
+    ".WFF...BBBBB....",
+    ".FFFF.FbBBBF....",
+    ".FFFFFFFbBFF....",
+    "..FFFFFFFFFF....",
+    "....FFFWWFF.....",
+    "................",
+    "................",
+]
+
+SHOCK_1 = [
+    "................",
+    "................",
+    "................",
+    "........F...F...",
+    ".........FFFF...",
+    "........FFFFFF..",
+    "........FFFFFFF.",
+    "........FPWWWWE.",
+    "........BBBBB...",
+    ".W.....BBBBBB...",
+    ".WFF..FbBBBF....",
+    ".FFFFFFFbBFF....",
+    "..FFFFFFFFFF....",
+    "....FFFWWFF.....",
+    "................",
+    "................",
+]
+
 # 地面动作表。
 POSES = {
     'idle_0':    lambda: draw_grid(IDLE_BASE, (11, 4), 'open'),
@@ -735,6 +774,9 @@ POSES = {
 
     'happy_0':   lambda: draw_grid(HAPPY_0, (11, 4), 'happy', blush='H'),
     'happy_1':   lambda: draw_grid(HAPPY_1, (11, 4), 'happy', lift=1, blush='H'),
+
+    'shock_0':   lambda: draw_grid(SHOCK_0, (10, 4), 'shock', lift=1, blush='p'),
+    'shock_1':   lambda: draw_grid(SHOCK_1, (10, 5), 'shock', blush='p'),
 }
 
 # 拎起动作表。
@@ -760,6 +802,7 @@ GROUPS = [
     ('chew',    '吃饼干', [('chew_0', '轻嚼'), ('chew_1', '满足')]),
     ('groom',   '理毛',   [('groom_0', '贴尾'), ('groom_1', '蹭尾')]),
     ('happy',   '开心',   [('happy_0', '摇尾'), ('happy_1', '小跳')]),
+    ('shock',   '惊吓',   [('shock_0', '吓跳'), ('shock_1', '冷汗')]),
 ]
 
 

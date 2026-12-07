@@ -377,8 +377,6 @@ def draw_tree(cv, tree_on):
         cv.rect(x, y + h // 2, x + w, y + h // 2 + 1, ribbon)
         cv.dot(x + w // 2 - 1, y - 1, ribbon)
         cv.dot(x + w // 2 + 1, y - 1, ribbon)
-        cv.dot(x + w // 2 - 2, y - 2, ribbon)
-        cv.dot(x + w // 2 + 2, y - 2, ribbon)
         cv.rect(x, y + h - 1, x + w, y + h, tuple(int(v * 0.7) for v in hx(body)))
 
 
