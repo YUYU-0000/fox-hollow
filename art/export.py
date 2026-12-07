@@ -86,7 +86,7 @@ def export_fox_and_props():
         strip.save(os.path.join(PREV_DIR, f'{gkey}.png'))
         strips.append((title, strip))
 
-    cols = 3
+    cols = 4
     rows = (len(strips) + cols - 1) // cols
     col_w = max(im.width for _, im in strips) + 20
     row_h = max(im.height for _, im in strips) + 32

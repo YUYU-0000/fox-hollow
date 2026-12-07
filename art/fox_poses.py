@@ -263,6 +263,90 @@ HELD_1 = [
     "................",
 ]
 
+HELD_HUG_1 = [
+    "................",
+    ".........F..F...",
+    ".........FFFF...",
+    "........FFFFFF..",
+    "........FFFFFFF.",
+    "........FPWWWWE.",
+    ".........WWWW...",
+    "........BBBB....",
+    ".......BBBBB....",
+    ".......bBBBF....",
+    "......FFbBFFF...",
+    "......FFFffWW...",
+    "......FFfFFWW...",
+    "......FFFFFF....",
+    ".......FFFFF....",
+    "........FFF.....",
+    "................",
+    "................",
+]
+
+HELD_DROOP_0 = [
+    "................",
+    "................",
+    ".........FFFF...",
+    ".......FFFFFFF..",
+    "......FFFFFFFFF.",
+    "........FPWWWWE.",
+    ".........WWWW...",
+    "........BBBB....",
+    ".......BBBBB....",
+    ".......bBBBF....",
+    "......FFbBFFF...",
+    "......FFFffF....",
+    "......FFfFFWW...",
+    "......FFFFFFW...",
+    ".......FFFFF....",
+    "........FFF.....",
+    "................",
+    "................",
+]
+
+HELD_DROOP_1 = [
+    "................",
+    "................",
+    "................",
+    ".........FFFF...",
+    ".......FFFFFFF..",
+    "......FFFFFFFFF.",
+    "........FPWWWWE.",
+    ".........WWWW...",
+    ".......BBBBBB...",
+    "......FbBBBBF...",
+    "......FFbBFFF...",
+    "......FFFffF....",
+    "......FFfFFWW...",
+    "......FFFFFFW...",
+    ".......FFFFF....",
+    "........FFF.....",
+    "................",
+    "................",
+]
+
+HELD_DOZE_1 = [
+    "................",
+    "................",
+    ".........F.F....",
+    ".........FFFF...",
+    "........FFFFFF..",
+    "........FFFFFFF.",
+    "........FPWWWWE.",
+    ".........WWWW...",
+    ".......BBBBBB...",
+    "......FbBBBBF...",
+    "......FFbBFFF...",
+    "......FFFffF....",
+    "......FFfFFWW...",
+    "......FFFFFFW...",
+    ".......FFFFF....",
+    "........FFF.....",
+    "................",
+    "................",
+]
+
 
 # 拆礼盒动作。
 UNBOX_0 = [
@@ -723,6 +807,64 @@ SHOCK_1 = [
     "................",
 ]
 
+# 放下理毛动作。
+SETTLE_0 = [
+    "................",
+    "................",
+    "........F..F....",
+    "........FFFF....",
+    ".......FFFFFF...",
+    ".......FFFFFFF..",
+    ".......FPWWWWE..",
+    "........WWWW....",
+    ".W.....BBBB.....",
+    ".WFF..BBBBB.....",
+    ".FFFF.bBBBF.....",
+    ".FFFFFFbBFF.....",
+    "..FFFFFFFFF.....",
+    "...FFFWWFFF.....",
+    "................",
+    "................",
+]
+
+SETTLE_1 = [
+    "................",
+    "................",
+    ".........F..F...",
+    ".........FFFF...",
+    "........FFFFFF..",
+    "........FFFFFFF.",
+    "........FPWWWWE.",
+    ".........WWWW...",
+    "........BBBB....",
+    ".W.....BBBBB....",
+    ".WFF..FbBBBF....",
+    ".FFFFFFFbBFF....",
+    "..FFFFFFFFFF....",
+    "....FFFWWFFF....",
+    "............O...",
+    "................",
+]
+
+SETTLE_2 = [
+    "................",
+    "................",
+    "................",
+    ".........F.F....",
+    ".........FFFF...",
+    "........FFFFFF..",
+    "........FFFFFFF.",
+    "........FPWWWWE.",
+    ".........WWWW...",
+    "........BBBB....",
+    "......FBBBFBF...",
+    ".....FFbBBFF....",
+    "....FFFfFbBFF...",
+    "....FFFFFFWWF...",
+    ".....FFFFFFF....",
+    "................",
+]
+
 # 地面动作表。
 POSES = {
     'idle_0':    lambda: draw_grid(IDLE_BASE, (11, 4), 'open'),
@@ -776,32 +918,50 @@ POSES = {
 
     'shock_0':   lambda: draw_grid(SHOCK_0, (11, 4), 'shock', lift=1, blush='p'),
     'shock_1':   lambda: draw_grid(SHOCK_1, (11, 5), 'shock', blush='p'),
+
+    'settle_0':  lambda: draw_grid(SETTLE_0, (10, 4), 'shut', blush='p'),
+    'settle_1':  lambda: draw_grid(SETTLE_1, (11, 4), 'shut', blush='p'),
+    'settle_2':  lambda: draw_grid(SETTLE_2, (11, 5), 'vdot', blush='C'),
+    'settle_3':  lambda: draw_grid(SIT_BASE, (11, 5), 'happy', blush='H'),
 }
 
 # 拎起动作表。
 HELD = {
-    'held_0': lambda: draw_grid(HELD_0, (11, 3), 'open', size=(HW, HH), align_bottom=False, blush='C'),
-    'held_1': lambda: draw_grid(HELD_1, (11, 3), 'vdot', size=(HW, HH), align_bottom=False, blush='C'),
-    'held_2': lambda: draw_grid(HELD_0, (11, 3), 'happy', size=(HW, HH), align_bottom=False, blush='H'),
+    'held_0':        lambda: draw_grid(HELD_0, (11, 3), 'open', size=(HW, HH), align_bottom=False, blush='C'),
+    'held_1':        lambda: draw_grid(HELD_1, (11, 3), 'vdot', size=(HW, HH), align_bottom=False, blush='C'),
+    'held_2':        lambda: draw_grid(HELD_0, (11, 3), 'happy', size=(HW, HH), align_bottom=False, blush='H'),
+    'held_hug_0':    lambda: draw_grid(HELD_0, (11, 3), 'open', size=(HW, HH), align_bottom=False, blush='p'),
+    'held_hug_1':    lambda: draw_grid(HELD_HUG_1, (11, 3), 'vdot', size=(HW, HH), align_bottom=False, blush='C'),
+    'held_freeze_0': lambda: draw_grid(HELD_DROOP_0, (11, 3), 'shut', size=(HW, HH), align_bottom=False, blush='p'),
+    'held_freeze_1': lambda: draw_grid(HELD_DROOP_1, (11, 4), 'shut', size=(HW, HH), align_bottom=False, blush='p'),
+    'held_teary_0':  lambda: draw_grid(HELD_DROOP_0, (11, 3), 'drowsy', size=(HW, HH), align_bottom=False, blush='p', extras=((11, 5, 'T'),)),
+    'held_teary_1':  lambda: draw_grid(HELD_DROOP_0, (11, 3), 'drowsy', size=(HW, HH), align_bottom=False, blush='p', extras=((11, 5, 't'), (11, 6, 'T'))),
+    'held_doze_0':   lambda: draw_grid(HELD_0, (11, 3), 'drowsy', size=(HW, HH), align_bottom=False, blush='p'),
+    'held_doze_1':   lambda: draw_grid(HELD_DOZE_1, (11, 4), 'shut', size=(HW, HH), align_bottom=False, blush='p'),
 }
 
 # 预览分组。
 GROUPS = [
-    ('idle',    '平时',   [('idle_0', '站立'), ('idle_1', '抖耳'), ('idle_2', '眨眼'), ('idle_3', '摆尾')]),
-    ('walk',    '走路',   [('walk_0', '蓄力'), ('walk_1', '起跳'), ('walk_2', '腾空'), ('walk_3', '落地')]),
-    ('sit',     '坐下',   [('sit_0', '团坐'), ('sit_1', '眨眼'), ('sit_2', '歪头')]),
-    ('sleep',   '睡觉',   [('sleep_0', '呼气'), ('sleep_1', '吸气')]),
-    ('held',    '拎起',   [('held_0', '晃动1'), ('held_1', '晃动2'), ('held_2', '害羞')]),
-    ('unbox',   '拆盒',   [('unbox_0', '蓄力'), ('unbox_1', '跳起'), ('unbox_2', '落地')]),
-    ('stretch', '伸懒腰', [('stretch_0', '前压'), ('stretch_1', '伸展'), ('stretch_2', '收回')]),
-    ('sniff',   '嗅闻',   [('sniff_0', '探头'), ('sniff_1', '抬头'), ('sniff_2', '微缩')]),
-    ('reach',   '前探',   [('reach_0', '抬头'), ('reach_1', '轻拍')]),
-    ('drowsy',  '打盹',   [('drowsy_0', '半眯'), ('drowsy_1', '点头'), ('drowsy_2', '回神')]),
-    ('cold',    '冷暖',   [('cold_0', '缩围巾'), ('cold_1', '发抖'), ('cold_2', '甩毛')]),
-    ('chew',    '吃饼干', [('chew_0', '轻嚼'), ('chew_1', '满足')]),
-    ('groom',   '理毛',   [('groom_0', '贴尾'), ('groom_1', '蹭尾')]),
-    ('happy',   '开心',   [('happy_0', '摇尾'), ('happy_1', '小跳')]),
-    ('shock',   '惊吓',   [('shock_0', '吓跳'), ('shock_1', '冷汗')]),
+    ('idle',        '平时',     [('idle_0', '站立'), ('idle_1', '抖耳'), ('idle_2', '眨眼'), ('idle_3', '摆尾')]),
+    ('walk',        '走路',     [('walk_0', '蓄力'), ('walk_1', '起跳'), ('walk_2', '腾空'), ('walk_3', '落地')]),
+    ('sit',         '坐下',     [('sit_0', '团坐'), ('sit_1', '眨眼'), ('sit_2', '歪头')]),
+    ('sleep',       '睡觉',     [('sleep_0', '呼气'), ('sleep_1', '吸气')]),
+    ('held',        '拎起',     [('held_0', '晃动1'), ('held_1', '晃动2'), ('held_2', '害羞')]),
+    ('held_hug',    '拎抱尾',   [('held_hug_0', '抱紧'), ('held_hug_1', '收尾')]),
+    ('held_freeze', '拎缩团',   [('held_freeze_0', '垂耳'), ('held_freeze_1', '僵住')]),
+    ('held_teary',  '拎委屈',   [('held_teary_0', '挂泪'), ('held_teary_1', '落泪')]),
+    ('held_doze',   '拎打盹',   [('held_doze_0', '发困'), ('held_doze_1', '瞌睡')]),
+    ('settle',      '放下理毛', [('settle_0', '抖毛左'), ('settle_1', '抖毛右'), ('settle_2', '理围巾'), ('settle_3', '理好')]),
+    ('unbox',       '拆盒',     [('unbox_0', '蓄力'), ('unbox_1', '跳起'), ('unbox_2', '落地')]),
+    ('stretch',     '伸懒腰',   [('stretch_0', '前压'), ('stretch_1', '伸展'), ('stretch_2', '收回')]),
+    ('sniff',       '嗅闻',     [('sniff_0', '探头'), ('sniff_1', '抬头'), ('sniff_2', '微缩')]),
+    ('reach',       '前探',     [('reach_0', '抬头'), ('reach_1', '轻拍')]),
+    ('drowsy',      '打盹',     [('drowsy_0', '半眯'), ('drowsy_1', '点头'), ('drowsy_2', '回神')]),
+    ('cold',        '冷暖',     [('cold_0', '缩围巾'), ('cold_1', '发抖'), ('cold_2', '甩毛')]),
+    ('chew',        '吃饼干',   [('chew_0', '轻嚼'), ('chew_1', '满足')]),
+    ('groom',       '理毛',     [('groom_0', '贴尾'), ('groom_1', '蹭尾')]),
+    ('happy',       '开心',     [('happy_0', '摇尾'), ('happy_1', '小跳')]),
+    ('shock',       '惊吓',     [('shock_0', '吓跳'), ('shock_1', '冷汗')]),
 ]
 
 

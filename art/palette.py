@@ -23,6 +23,8 @@ FOX_PAL = {
     'H': '#EA6E7E',
     'B': '#3D6FB5',
     'b': '#2C528A',
+    'T': '#7AC8F4',
+    't': '#DFF6FF',
 }
 
 
@@ -96,12 +98,16 @@ def put_eye(g, x, y, kind, blush=None):
 
 
 # 字符网格生成工具。
-def draw_grid(rows, eye=None, eyes='open', size=(GW, GH), align_bottom=True, lift=0, blush=None):
+def draw_grid(rows, eye=None, eyes='open', size=(GW, GH), align_bottom=True, lift=0, blush=None, extras=None):
     w, h = size
     g = [list(r.ljust(w, '.')) for r in rows] + [list('.' * w) for _ in range(h - len(rows))]
     g = outline(g)
     if eye:
         put_eye(g, eye[0], eye[1], eyes, blush)
+    if extras:
+        for cx, cy, ch in extras:
+            if 0 <= cy < h and 0 <= cx < w:
+                g[cy][cx] = ch
     if align_bottom:
         while all(c == '.' for c in g[-1]):
             g = [['.'] * w] + g[:-1]

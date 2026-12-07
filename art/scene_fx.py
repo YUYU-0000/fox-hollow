@@ -152,6 +152,9 @@ class Fx:
         self.add(x, y, vy=1.8, g=12.0, life=0.95, glyph='sweat')
         self.add(x + 1, y + 1, vy=1.8, g=12.0, life=0.95, color=(238, 250, 255), alpha=0.95)
 
+    def tear(self, x, y):
+        self.add(x, y, vy=3.0, g=14.0, life=0.85, color=(122, 200, 244), alpha=0.95)
+
     def crumb(self, x, y, floor_y, cols=((226, 76, 76), (248, 224, 152), (212, 154, 90))):
         for i in range(3):
             self.add(
@@ -360,6 +363,15 @@ class GiftPop:
                 paste_alpha(canvas, im, ix, iy, alpha)
             alive.append(e)
         self.entries = alive
+
+
+# 拎起反应配置表。
+HELD_REACTIONS = {
+    'hug':    {'poses': ('held_hug_0', 'held_hug_1'),       'period': 10, 'wig': (18.0, 0.6), 'glyph': 'exclaim', 'fx': 'sweat'},
+    'freeze': {'poses': ('held_freeze_0', 'held_freeze_1'), 'period': 18, 'wig': (34.0, 0.3), 'glyph': 'dots',    'fx': None},
+    'teary':  {'poses': ('held_teary_0', 'held_teary_1'),   'period': 12, 'wig': (3.2,  0.5), 'glyph': None,      'fx': 'tear'},
+    'doze':   {'poses': ('held_doze_0', 'held_doze_1'),     'period': 22, 'wig': (2.2,  0.4), 'glyph': 'z',       'fx': None},
+}
 
 
 # 八种礼盒产出的反应配置。
