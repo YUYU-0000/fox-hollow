@@ -150,14 +150,13 @@ def make_unbox_2():
     run_unbox_plan(plan, 'fox_unbox_2', seed=8, total_frames=320)
 
 
-# 闻热可可，跳上窗台拍水晶球。
+# 闻热可可，跳上窗台看雪。
 def make_cocoa_globe():
     bg = load_room('room_dusk_on_open_bright.png', time='dusk')
     fox = Fox(68, 68, face=1, pose='sniff_0')
     fx, amb = Fx(3), Ambient(3)
     frames = []
     stage, sf = 'sniff', 0
-    globe_t = None
     for f in range(266):
         sec = f * DT
         sf += 1
@@ -165,9 +164,6 @@ def make_cocoa_globe():
         fox.t += DT
         cv = bg.copy()
         amb.step_and_draw(cv, fx, sec)
-        if globe_t is not None:
-            gl = load(f'globe_{int((sec - globe_t) * 2.6) % 3}.png')
-            draw_lit_overlay_1x(cv, gl, room.GLOBE_POS, time='dusk', with_shadow=False)
 
         if stage == 'sniff':
             fox.pose = 'sniff_0' if st < 0.60 else ('sniff_1' if st < 1.30 else 'sniff_2')
@@ -200,14 +196,7 @@ def make_cocoa_globe():
                 fox.pose = 'sit_0'
         elif stage == 'pause_win':
             if st + EPS >= 0.50:
-                stage, sf = 'tap_globe', 0
-        elif stage == 'tap_globe':
-            fox.pose = 'reach_0' if st < 0.25 else 'reach_1'
-            if st + EPS >= 0.28 and globe_t is None:
-                globe_t = sec
-                fox.squish(2.6)
-            if st + EPS >= 0.65:
-                stage, sf = 'watch_globe', 0
+                stage, sf = 'watch_win', 0
         else:
             fox.pose = 'sit_2' if st < 1.15 else ('sit_1' if st < 1.32 else 'sit_0')
 

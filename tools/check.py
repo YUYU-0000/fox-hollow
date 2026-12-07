@@ -11,7 +11,7 @@ RUN = """([steps, mess]) => {
   const H = Nest.hand, rnd = Nest.rnd, plan = [];
   let next = 100;
   const spots = [[20, 10], [108, 40], [60, 20], [20, 60], [100, 72], [62, 74]];
-  const roomClicks = [[100, 30], [20, 25], [37, 78], [33, 38], [22, 79], [60, 39], [88, 59], [107, 60]];
+  const roomClicks = [[100, 30], [20, 25], [37, 78], [22, 79], [60, 39], [88, 59], [107, 60]];
   function user(i) {
     const r = Math.random();
     const c = Nest.fox;

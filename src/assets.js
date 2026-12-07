@@ -34,14 +34,7 @@ window.Nest = {};
   const PROPS = ['cat', 'butterfly', 'apple', 'bell', 'star', 'feather', 'ghost', 'sparkles'];
   const TOYS = ['book_closed', 'book_open', 'camera', 'polaroid'];
   const SCARVES = ['plum', 'oat', 'red', 'blue'];
-  const ROOM_FX = [
-    'steam_0', 'steam_1', 'steam_2',
-    'globe_0', 'globe_1', 'globe_2',
-    'spore_0', 'spore_1',
-    'needle_0', 'needle_1',
-    'tree_star0', 'tree_star1',
-    'gh_lit',
-  ];
+  const ROOM_FX = ['tree_star0', 'tree_star1', 'gh_lit'];
   const FOOD = [
     'cocoa_2', 'cocoa_1', 'cocoa_0',
     'plate_3', 'plate_2', 'plate_1', 'plate_0',

@@ -54,7 +54,7 @@
       let pool = lively
         ? [
           ['openGift', 1.2], ['writeNotebook', canBook ? 1.1 : 0], ['playCamera', canCam ? 1.2 : 0],
-          ['playGlobe', open ? 1.0 : 0], ['swapScarf', 0.7], ['chaseNeedle', 1.0],
+          ['perchWindow', open ? 1.0 : 0], ['swapScarf', 0.7], ['chaseNeedle', 1.0],
           ['eat', canEat ? 1.4 : 0], ['drink', canSip ? 1.1 : 0], ['sniffCabinet', 0.9],
           ['tree', 0.9], [win, 0.9], ['warmMush', mush ? 0.9 : 0.5],
           ['groom', 0.9], ['stretch', 0.7], ['binky', 0.85],
@@ -62,7 +62,7 @@
         ]
         : [
           ['openGift', 1.0], ['writeNotebook', canBook ? 1.4 : 0], ['playCamera', canCam ? 1.0 : 0],
-          ['playGlobe', open ? 0.7 : 0], ['swapScarf', 0.8], ['chaseNeedle', 0.6],
+          ['perchWindow', open ? 0.7 : 0], ['swapScarf', 0.8], ['chaseNeedle', 0.6],
           ['eat', canEat ? 1.2 : 0], ['drink', canSip ? 1.0 : 0], ['sniffCabinet', 1.0],
           ['tree', 0.8], [win, 1.1], ['warmMush', mush ? 1.4 : 0.7],
           ['groom', 1.1], ['stretch', 0.9], ['binky', 0.4],
@@ -70,7 +70,7 @@
         ];
 
       if (this.shivering) {
-        pool = pool.map(([k, w]) => [k, w * (k === 'warmMush' ? 2.0 : k === 'playGlobe' ? 0.3 : 1)]);
+        pool = pool.map(([k, w]) => [k, w * (k === 'warmMush' ? 2.0 : k === 'perchWindow' ? 0.3 : 1)]);
       }
       pool = pool.filter(([, w]) => w > 0);
 
@@ -239,7 +239,6 @@
 
     treeChanged() { this.glanceAt(101); }
     ghChanged() { this.glanceAt(60); }
-    globeShaken() { this.glanceAt(33); }
 
     meteor() {
       if (!this.watching) return;

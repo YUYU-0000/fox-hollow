@@ -11,9 +11,10 @@ FX_PAL = {
     'y': '#E8C46A',
     'g': '#3C6E42',
     'G': '#568652',
-    'a': '#E2B43C',
-    'A': '#FFE278',
-    'c': '#FFE88C',
+    'a': '#CA9C34',
+    'A': '#EECA62',
+    'c': '#F5DA82',
+    'S': '#FBE9AC',
     'C': '#FFF7C4',
     'f': '#E8C89E',
     'h': '#FFD45E',
@@ -24,10 +25,6 @@ STEAM_ALPHA = {'w': 140, 's': 85}
 STEAM_0 = ('.....', '.....', '..s..', '.....', '..w..', '.....')
 STEAM_1 = ('.....', '..s..', '.....', '.w...', '.....', '.....')
 STEAM_2 = ('..s..', '.....', '...w.', '.....', '.....', '.....')
-
-GLOBE_0 = ('.W.b.', 'b...W', '..b..', 'W...b', '.b.W.')
-GLOBE_1 = ('..b..', '.W.b.', 'b...W', '.b.W.', '..W..')
-GLOBE_2 = ('b...W', '..W..', '.b.W.', '..b..', 'W..b.')
 
 SPORE_0 = ('.y.', 'yYy', '.y.')
 SPORE_1 = ('...', '.Y.', '...')
@@ -46,7 +43,7 @@ TREE_STAR_0 = (
 TREE_STAR_1 = (
     '..a..',
     '.aAa.',
-    'aACAa',
+    'aASAa',
     '.aAa.',
     '.a.a.',
 )
@@ -104,9 +101,6 @@ FX_SPRITES = {
     'steam_0':    STEAM_0,
     'steam_1':    STEAM_1,
     'steam_2':    STEAM_2,
-    'globe_0':    GLOBE_0,
-    'globe_1':    GLOBE_1,
-    'globe_2':    GLOBE_2,
     'spore_0':    SPORE_0,
     'spore_1':    SPORE_1,
     'needle_0':   NEEDLE_0,
@@ -121,7 +115,6 @@ ALL_FX_KEYS = tuple(FX_SPRITES) + LID_KEYS
 
 PREVIEW_GROUPS = (
     ('热可可烟', ('steam_0', 'steam_1', 'steam_2')),
-    ('雪球飞雪', ('globe_0', 'globe_1', 'globe_2')),
     ('蘑菇孢子', ('spore_0', 'spore_1')),
     ('飘落松针', ('needle_0', 'needle_1')),
     ('树顶星光', ('tree_star0', 'tree_star1')),

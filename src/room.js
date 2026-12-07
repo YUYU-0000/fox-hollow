@@ -2,12 +2,10 @@
 (() => {
   const CLICK_FADE = 0.25;
   const MUSH_FADE = 0.40;
-  const GLOBE_DUR = 3.6;
 
   // 交互区域与空间边界。
   const TREE = { x0: 86, x1: 116, y0: 8, y1: 56 };
   const CURTAIN = { x0: 4, x1: 46, y0: 4, y1: 48 };
-  const GLOBE = { x0: 30, x1: 36, y0: 35, y1: 42, pos: [31, 36] };
   const GH = { x0: 54, x1: 67, y0: 32, y1: 44 };
   const MUSH_R = { x0: 33, x1: 43, y0: 74, y1: 82 };
   const MUSH_L = { x0: 6, x1: 14, y0: 76, y1: 82 };
@@ -91,12 +89,11 @@
     openK: initCurt === 'open' ? 1 : 0,
     mushK: initMush ? 1 : 0,
     ghK: initGh ? 1 : 0,
-    globeT: 0,
     treeOn: initTree,
     curt: initCurt,
     mushBright: initMush,
     ghOn: initGh,
-    SPOT, BOUNDS, GLASS, GLOBE, GH, isExposedGlass,
+    SPOT, BOUNDS, GLASS, GH, isExposedGlass,
   };
   const save = () => store.save({ treeOn: room.treeOn, curt: room.curt, mushBright: room.mushBright, ghOn: room.ghOn });
 
@@ -156,11 +153,6 @@
     room.fadeDur = Math.max(dur, rem);
   }
 
-  room.shakeGlobe = (dur = GLOBE_DUR) => {
-    room.globeT = Math.max(room.globeT, dur);
-    Nest.emit('globe');
-  };
-
   room.setMush = (bright) => {
     if (bright === room.mushBright) return;
     change(() => { room.mushBright = bright; }, MUSH_FADE);
@@ -199,7 +191,6 @@
     room.openK = moveToward(room.openK, room.curt === 'open' ? 1 : 0, dt / CLICK_FADE);
     room.mushK = moveToward(room.mushK, room.mushBright ? 1 : 0, dt / MUSH_FADE);
     room.ghK = moveToward(room.ghK, room.ghOn ? 1 : 0, dt / CLICK_FADE);
-    if (room.globeT > 0) room.globeT = Math.max(0, room.globeT - dt);
 
     for (const w of twinkle) {
       w.t -= dt;
@@ -212,10 +203,6 @@
   };
 
   room.click = (x, y) => {
-    if (room.curt === 'open' && inside(GLOBE, x, y)) {
-      room.shakeGlobe();
-      return true;
-    }
     if (inside(TREE, x, y)) {
       room.setTree(!room.treeOn);
       return true;
@@ -257,13 +244,6 @@
       Nest.light.draw(ctx, Nest.img[`stump_scarf_${sk.stump}`], sk.POS.x, sy, 1);
     }
 
-    // 窗台水晶球飞雪动画。
-    if (room.globeT > 0 && room.openK > 0.2) {
-      const idx = Math.floor(Nest.clock * 2.6) % 3;
-      const a = Math.min(1, room.globeT / 0.5) * room.openK;
-      Nest.light.draw(ctx, Nest.img[`globe_${idx}`], GLOBE.pos[0], GLOBE.pos[1], 1, a);
-    }
-
     // 姜饼屋窗户灯光。
     if (room.ghK > 0.01) {
       ctx.globalAlpha = room.ghK * (0.65 + 0.35 * room.darkness());
@@ -278,9 +258,9 @@
         ctx.fillStyle = LIGHT_COLS[i % LIGHT_COLS.length];
         ctx.fillRect(x, y, 1, 1);
       });
-      ctx.globalAlpha = room.treeK;
+      ctx.globalAlpha = room.treeK * 0.90;
       ctx.drawImage(Nest.img.tree_star0, 99, 9);
-      ctx.globalAlpha = room.treeK * ((Math.sin(Nest.clock * 2.2) + 1) * 0.5);
+      ctx.globalAlpha = room.treeK * ((Math.sin(Nest.clock * 2.2) + 1) * 0.36);
       ctx.drawImage(Nest.img.tree_star1, 99, 9);
       ctx.globalAlpha = 1;
     }
@@ -310,12 +290,12 @@
       ctx.fillRect(41, 20, 40, 40);
     }
     if (room.treeK > 0.01) {
-      const tk = (0.08 + 0.14 * dark + 0.02 * Math.sin(Nest.clock * 2.2)) * room.treeK;
-      const sg = ctx.createRadialGradient(101, 11.5, 0.5, 101, 11.5, 9);
-      sg.addColorStop(0, `rgba(255,234,148,${tk})`);
-      sg.addColorStop(1, 'rgba(255,200,80,0)');
+      const tk = (0.04 + 0.085 * dark + 0.012 * Math.sin(Nest.clock * 2.2)) * room.treeK;
+      const sg = ctx.createRadialGradient(101, 11.5, 0.5, 101, 11.5, 7.5);
+      sg.addColorStop(0, `rgba(255,224,132,${tk})`);
+      sg.addColorStop(1, 'rgba(255,196,80,0)');
       ctx.fillStyle = sg;
-      ctx.fillRect(91, 1, 21, 21);
+      ctx.fillRect(92, 2, 19, 19);
     }
     ctx.restore();
   };

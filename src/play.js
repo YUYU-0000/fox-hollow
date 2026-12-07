@@ -1,4 +1,4 @@
-// 室内固定摆件互动，含拆礼盒，拍水晶球，换围巾和扑松针。
+// 室内固定摆件互动，含拆礼盒，跳窗台看雪，换围巾和扑松针。
 (() => {
   const { clamp } = Nest;
   const SPOT = Nest.room.SPOT;
@@ -144,8 +144,8 @@
       }
     }
 
-    // 跳上树桩顶再跃上窗台拍水晶球。
-    playGlobe() {
+    // 跳上树桩顶再跃上窗台看雪。
+    perchWindow() {
       if (Nest.room.curt !== 'open') return this.peek();
       this.goTo(41, 72, this.guard(() => {
         if (Nest.room.curt !== 'open') return this.peek();
@@ -154,17 +154,13 @@
           this.jumpTo(SPOT.stumpTop.x, SPOT.stumpTop.y, { dur: 0.44, h: 9.0 }, this.guard(() => {
             this.play([{ img: 'sit_0', d: 0.45 }], this.guard(() => {
               this.jumpTo(SPOT.winSill.x, SPOT.winSill.y, { dur: 0.46, h: 9.0 }, this.guard(() => {
+                if (Nest.room.curt !== 'open') return this.ensureFloor(() => this.idle(0.3));
                 this.face = 1;
                 this.play([
-                  { img: 'sit_0', d: 0.35 },
-                  { img: 'reach_0', d: 0.24 },
-                  { img: 'reach_1', d: 0.36, sq: 2.0, fn: () => {
-                    if (Nest.room.curt !== 'open') return this.ensureFloor(() => this.idle(0.3));
-                    Nest.room.shakeGlobe();
-                  } },
-                  { img: 'sit_2', d: 1.25 },
+                  { img: 'sit_0', d: 0.55 },
+                  { img: 'sit_2', d: 1.10 },
                   { img: 'sit_1', d: 0.16 },
-                  { img: 'sit_0', d: 0.45 },
+                  { img: 'sit_0', d: 0.65 },
                 ], this.guard(() => {
                   this.ensureFloor(() => this.idle(0.4));
                 }));

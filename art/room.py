@@ -11,7 +11,7 @@ W, H = ROOM_W, ROOM_H
 TIMES = ('day', 'dusk', 'night')
 WIN_GLASS = (10, 10, 40, 40)
 WIN_SILL_Y = 42
-GLOBE_POS = (31, 36)
+# 水晶球像素范围。
 GLOBE_PIXELS = frozenset((
     (32, 36), (33, 36), (34, 36),
     (31, 37), (32, 37), (33, 37), (34, 37), (35, 37),
