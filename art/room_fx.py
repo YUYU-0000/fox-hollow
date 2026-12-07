@@ -1,4 +1,4 @@
-# 房间里的局部动态小贴图定义，后面加新特效直接加在这里。
+# 房间局部动态小贴图和礼盒规格定义。
 from PIL import Image
 from palette import hx, rows_to_rgba
 
@@ -15,29 +15,24 @@ FX_PAL = {
 
 STEAM_ALPHA = {'w': 140, 's': 85}
 
-# 热可可轻烟。
-STEAM_0 = ['.....', '.....', '..s..', '.....', '..w..', '.....']
-STEAM_1 = ['.....', '..s..', '.....', '.w...', '.....', '.....']
-STEAM_2 = ['..s..', '.....', '...w.', '.....', '.....', '.....']
+STEAM_0 = ('.....', '.....', '..s..', '.....', '..w..', '.....')
+STEAM_1 = ('.....', '..s..', '.....', '.w...', '.....', '.....')
+STEAM_2 = ('..s..', '.....', '...w.', '.....', '.....', '.....')
 
-# 水晶球雪花。
-GLOBE_0 = ['.W.b.', 'b...W', '..b..', 'W...b', '.b.W.']
-GLOBE_1 = ['..b..', '.W.b.', 'b...W', '.b.W.', '..W..']
-GLOBE_2 = ['b...W', '..W..', '.b.W.', '..b..', 'W..b.']
+GLOBE_0 = ('.W.b.', 'b...W', '..b..', 'W...b', '.b.W.')
+GLOBE_1 = ('..b..', '.W.b.', 'b...W', '.b.W.', '..W..')
+GLOBE_2 = ('b...W', '..W..', '.b.W.', '..b..', 'W..b.')
 
-# 蘑菇孢子。
-SPORE_0 = ['.y.', 'yYy', '.y.']
-SPORE_1 = ['...', '.Y.', '...']
+SPORE_0 = ('.y.', 'yYy', '.y.')
+SPORE_1 = ('...', '.Y.', '...')
 
-# 松针。
-NEEDLE_0 = ['Ggg.', '.gGg', '....']
-NEEDLE_1 = ['.gG.', 'ggGg', '..g.']
+NEEDLE_0 = ('Ggg.', '.gGg', '....')
+NEEDLE_1 = ('.gG.', 'ggGg', '..g.')
 
-# 星光瓶微光。
-JAR_0 = ['.Y..', '..y.', 'y..W', '.W..', '..Y.']
-JAR_1 = ['..y.', '.W..', '..Y.', 'Y..y', '.y..']
+JAR_0 = ('.Y..', '..y.', 'y..W', '.W..', '..Y.')
+JAR_1 = ('..y.', '.W..', '..Y.', 'Y..y', '.y..')
 
-# 四个圣诞礼盒规格，用来生成三拍侧翻盒盖。
+# 四个圣诞礼盒的位置，尺寸和配色。
 GIFT_BOXES = (
     {'x': 84,  'y': 56, 'w': 8, 'h': 7, 'side': -1, 'body': '#B84C42', 'shade': '#86322C', 'ribbon': '#ECCB72'},
     {'x': 91,  'y': 59, 'w': 6, 'h': 4, 'side':  1, 'body': '#4C7046', 'shade': '#345032', 'ribbon': '#F4E8D4'},
@@ -46,7 +41,7 @@ GIFT_BOXES = (
 )
 
 
-# 生成礼盒三拍翻盖贴图，绘制偏移为盒顶左上减二减三。
+# 礼盒三拍翻盖贴图生成函数。
 def make_gift_lid(box, beat):
     w, h, side = box['w'], box['h'], box['side']
     im = Image.new('RGBA', (w + 4, h + 3), (0, 0, 0, 0))
@@ -62,7 +57,6 @@ def make_gift_lid(box, beat):
             for dx in range(rw):
                 px[x + dx, y + dy] = col
 
-    # 盒口暗缝正好贴在盒顶。
     rect(ox, oy, w, 1, c_dark)
     if beat == 0:
         rect(ox, oy - 1, w, 1, c_body)
@@ -100,21 +94,20 @@ FX_SPRITES = {
 LID_KEYS = tuple(f'gift_lid{bi}_{bt}' for bi in range(len(GIFT_BOXES)) for bt in range(3))
 ALL_FX_KEYS = tuple(FX_SPRITES) + LID_KEYS
 
-PREVIEW_GROUPS = [
-    ('热可可烟', ['steam_0', 'steam_1', 'steam_2']),
-    ('雪球飞雪', ['globe_0', 'globe_1', 'globe_2']),
-    ('蘑菇孢子', ['spore_0', 'spore_1']),
-    ('飘落松针', ['needle_0', 'needle_1']),
-    ('星光瓶',   ['jar_glow_0', 'jar_glow_1']),
-    ('红盒翻盖', ['gift_lid0_0', 'gift_lid0_1', 'gift_lid0_2']),
-    ('白盒翻盖', ['gift_lid3_0', 'gift_lid3_1', 'gift_lid3_2']),
-]
+PREVIEW_GROUPS = (
+    ('热可可烟', ('steam_0', 'steam_1', 'steam_2')),
+    ('雪球飞雪', ('globe_0', 'globe_1', 'globe_2')),
+    ('蘑菇孢子', ('spore_0', 'spore_1')),
+    ('飘落松针', ('needle_0', 'needle_1')),
+    ('星光瓶',   ('jar_glow_0', 'jar_glow_1')),
+    ('红盒翻盖', ('gift_lid0_0', 'gift_lid0_1', 'gift_lid0_2')),
+    ('白盒翻盖', ('gift_lid3_0', 'gift_lid3_1', 'gift_lid3_2')),
+)
 
 
 def get_fx(name):
     if name.startswith('gift_lid'):
-        rest = name[len('gift_lid'):]
-        bi, bt = rest.split('_')
+        bi, bt = name[len('gift_lid'):].split('_')
         return make_gift_lid(GIFT_BOXES[int(bi)], int(bt))
     am = STEAM_ALPHA if name.startswith('steam_') else None
     return rows_to_rgba(FX_SPRITES[name], FX_PAL, am)

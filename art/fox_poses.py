@@ -1,4 +1,4 @@
-# 狐狸全部动作帧定义，后面加新动作直接加在这里。
+# 狐狸全部动作帧定义。
 from palette import HW, HH, draw_grid, grid_to_image
 
 # 发呆动作。
@@ -160,7 +160,6 @@ SIT_BASE = [
 
 SIT_BLINK = SIT_BASE
 
-# 轻歪头。
 SIT_TILT = [
     "................",
     "................",
@@ -685,7 +684,7 @@ HAPPY_1 = [
     "................",
 ]
 
-# 惊吓动作，配合尖角朝左惊吓眼使用。
+# 惊吓动作。
 SHOCK_0 = [
     "................",
     "................",
@@ -775,8 +774,8 @@ POSES = {
     'happy_0':   lambda: draw_grid(HAPPY_0, (11, 4), 'happy', blush='H'),
     'happy_1':   lambda: draw_grid(HAPPY_1, (11, 4), 'happy', lift=1, blush='H'),
 
-    'shock_0':   lambda: draw_grid(SHOCK_0, (10, 4), 'shock', lift=1, blush='p'),
-    'shock_1':   lambda: draw_grid(SHOCK_1, (10, 5), 'shock', blush='p'),
+    'shock_0':   lambda: draw_grid(SHOCK_0, (11, 4), 'shock', lift=1, blush='p'),
+    'shock_1':   lambda: draw_grid(SHOCK_1, (11, 5), 'shock', blush='p'),
 }
 
 # 拎起动作表。

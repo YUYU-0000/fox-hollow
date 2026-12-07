@@ -1,4 +1,4 @@
-# 围巾系统模块，统一管理四种围巾配色，贴图生成，狐狸换色和每日随机刷新。
+# 围巾配色，树洞围巾贴图，狐狸围巾换色和每日随机逻辑。
 import random
 from palette import FOX_PAL, hx, rows_to_rgba
 
@@ -7,7 +7,7 @@ DEFAULT_FOX_SCARF = 'blue'
 SCARF_ORDER = ('plum', 'oat', 'red', 'blue')
 SCARF_POS = (16, 77)
 
-# 树洞底部的左垂流苏针织围巾像素模板。
+# 树洞底部围巾像素模板。
 SCARF_ROWS = (
     '....lCLLLLCL...',
     '..LLgBggggBgL..',
@@ -17,7 +17,7 @@ SCARF_ROWS = (
     '..f.f..........',
 )
 
-# 四种围巾配色，分别包含树洞围巾八色和狐狸脖颈围巾两色。
+# 四种围巾配色表。
 SCARF_STYLES = {
     'plum': {
         'name': '梅子紫',
@@ -61,7 +61,6 @@ BASE_FOX_MAIN = hx(FOX_PAL['B'])
 BASE_FOX_SHADE = hx(FOX_PAL['b'])
 
 
-# 把树洞围巾直接画到房间画布上。
 def draw_stump_scarf(cv, key=DEFAULT_STUMP_SCARF):
     pal = SCARF_STYLES[key]['stump']
     x0, y0 = SCARF_POS
@@ -71,12 +70,10 @@ def draw_stump_scarf(cv, key=DEFAULT_STUMP_SCARF):
                 cv.dot(x0 + c, y0 + r, pal[ch])
 
 
-# 导出单条树洞围巾透明贴图，供互动换围巾时叠加使用。
 def get_stump_scarf(key=DEFAULT_STUMP_SCARF):
     return rows_to_rgba(SCARF_ROWS, SCARF_STYLES[key]['stump'])
 
 
-# 把狐狸原图上的围巾两色替换成指定配色，不改变其他部位。
 def recolor_fox_scarf(im, key):
     if key is None or key not in SCARF_STYLES:
         return im
@@ -96,7 +93,6 @@ def recolor_fox_scarf(im, key):
     return out
 
 
-# 按日期随机刷新当天狐狸围巾和树洞围巾，保证两条颜色不同。
 def daily_scarf_pair(day_seed):
     rng = random.Random(day_seed)
     fox_key = rng.choice(SCARF_ORDER)
@@ -105,7 +101,6 @@ def daily_scarf_pair(day_seed):
     return fox_key, stump_key
 
 
-# 按心情选出一条想换的围巾颜色，避开当前已经戴着的配色。
 def pick_mood_scarf(mood, current_key, seed=None):
     rng = random.Random(seed)
     cands = [k for k in SCARF_ORDER if k != current_key and mood in SCARF_STYLES[k]['moods']]

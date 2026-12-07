@@ -1,10 +1,12 @@
-# 房间底图绘制模块，按墙面，雪窗，家具，树桩和暖光拆成独立函数。
+# 房间底图绘制模块，包含墙地，雪窗，窗帘，矮柜，壁架，圣诞树，地毯和树桩。
 from PIL import Image
 import os
-from palette import ART_DIR, hx
+from lighting import apply_room_lighting
+from palette import ART_DIR, ROOM_H, ROOM_W, hx
+from room_fx import GIFT_BOXES
 from scarf import DEFAULT_STUMP_SCARF, draw_stump_scarf
 
-W, H = 120, 90
+W, H = ROOM_W, ROOM_H
 TIMES = ('day', 'dusk', 'night')
 WIN_GLASS = (10, 10, 40, 40)
 WIN_SILL_Y = 42
@@ -17,6 +19,7 @@ SKY_PAL = {
 }
 
 
+# 房间像素画布。
 class Canvas:
     def __init__(self):
         self.img = Image.new('RGB', (W, H))
@@ -37,7 +40,20 @@ class Canvas:
                 self.px[x, y] = tuple(int(v * k) for v in self.px[x, y])
 
 
-# 画竖木板墙和木地板。
+# 开帘宽度和露出玻璃判定。
+def curtain_open_w(y):
+    return 8 if y < 22 else max(4, 8 - (y - 22) // 6)
+
+
+def is_exposed_glass(x, y):
+    gx0, gy0, gx1, gy1 = WIN_GLASS
+    if not (gx0 <= x < gx1 and gy0 <= y < gy1) or x in (24, 25) or y in (24, 25):
+        return False
+    cw = curtain_open_w(y)
+    return 5 + cw <= x <= 44 - cw
+
+
+# 竖木板墙和木地板。
 def draw_shell(cv):
     for y in range(58):
         for x in range(W):
@@ -65,12 +81,7 @@ def draw_shell(cv):
             cv.dot(x, y, c)
 
 
-# 计算拉开窗帘时该行的单侧宽度，用来让窗帘自然搭盖左右窗边。
-def curtain_open_w(y):
-    return 8 if y < 22 else max(4, 8 - (y - 22) // 6)
-
-
-# 画雪窗，窗外天空雪景和窗台上的松果雪球，位置与大小对齐小鱼乌鸦房间。
+# 雪窗，窗外雪景和窗台摆件。
 def draw_window(cv, time):
     fx0, fy0, fx1, fy1 = 8, 8, 42, 42
     gx0, gy0, gx1, gy1 = WIN_GLASS
@@ -144,7 +155,6 @@ def draw_window(cv, time):
                         int(v + (236 - v) * (0.7 - 0.15 * (i + j))) for v in p
                     )
 
-    # 窗台，松果红果和迷你水晶雪球。
     cv.rect(6, 42, 44, 45, '#9E6C45')
     cv.rect(6, 42, 44, 43, '#B47C50')
     cv.rect(6, 44, 44, 45, '#5E3A22')
@@ -168,7 +178,7 @@ def draw_window(cv, time):
     cv.dot(32, 37, '#FFFFFF')
 
 
-# 画砖红针织窗帘和顶上的松枝横杆，宽度和搭边对齐小鱼乌鸦房间。
+# 针织窗帘和顶上松枝横杆。
 def draw_curtains(cv, curt):
     knit = ('#B44E44', '#9E4038', '#C45E52', '#8A342E', '#AA483E')
     if curt == 'open':
@@ -217,7 +227,7 @@ def draw_curtains(cv, curt):
             cv.dot(x, 6, '#FFE6A4')
 
 
-# 画中间的矮柜，姜饼屋，热可可和饼干。
+# 中间矮柜，姜饼屋，热可可和饼干。
 def draw_cabinet(cv, with_steam):
     cx0, cx1, ctop = 53, 78, 44
     cv.rect(cx0 - 1, ctop, cx1 + 1, ctop + 2, '#B47C50')
@@ -273,7 +283,7 @@ def draw_cabinet(cv, with_steam):
     cv.dot(bx + 2, ctop - 3, '#F6EEE0')
 
 
-# 画矮柜上面的暖木壁架，小书，星光瓶和迷你圣诞树。
+# 暖木壁架，小书，星光瓶和迷你圣诞树。
 def draw_shelf(cv):
     sx0, sx1, sy = 54, 78, 19
     cv.rect(sx0, sy, sx1, sy + 2, '#9E6A42')
@@ -301,7 +311,7 @@ def draw_shelf(cv):
                 cv.dot(70 + c, sy - 6 + r, mpal[ch])
 
 
-# 画右边圣诞树，彩灯和树下四个礼盒。
+# 圣诞树，彩灯和树下礼盒。
 def draw_tree(cv, tree_on):
     cx = 101
     cv.rect(99, 54, 103, 58, '#5A3822')
@@ -369,13 +379,9 @@ def draw_tree(cv, tree_on):
                 cs = ('#FFE888' if ch == 'S' else '#E2B63C') if tree_on else ('#B8984A' if ch == 'S' else '#8E7234')
                 cv.dot(cx - 2 + c, 9 + r, cs)
 
-    gifts = (
-        (84, 56, 8, 7, '#B84C42', '#ECCB72'),
-        (91, 59, 6, 4, '#4C7046', '#F4E8D4'),
-        (104, 58, 7, 5, '#5478A4', '#F4E8D4'),
-        (110, 55, 6, 8, '#F4E8D4', '#B84C42'),
-    )
-    for x, y, w, h, body, ribbon in gifts:
+    for box in GIFT_BOXES:
+        x, y, w, h = box['x'], box['y'], box['w'], box['h']
+        body, ribbon = box['body'], box['ribbon']
         cv.rect(x, y, x + w, y + h, body)
         cv.rect(x, y, x + w, y + 1, tuple(min(255, v + 30) for v in hx(body)))
         cv.rect(x + w // 2, y, x + w // 2 + 1, y + h, ribbon)
@@ -385,7 +391,7 @@ def draw_tree(cv, tree_on):
         cv.rect(x, y + h - 1, x + w, y + h, tuple(int(v * 0.7) for v in hx(body)))
 
 
-# 画燕麦焦糖地毯。
+# 编织小地毯。
 def draw_rug(cv):
     nx, ny = 64, 80
     for y in range(ny - 7, ny + 8):
@@ -402,7 +408,7 @@ def draw_rug(cv):
             cv.dot(x, y, c)
 
 
-# 画左下角树桩小窝，松蔓，挂饰，底部的针织围巾和发光蘑菇。
+# 树桩小窝，挂饰，发光蘑菇和树洞围巾。
 def draw_stump(cv, mush_bright, with_fox, scarf_key=DEFAULT_STUMP_SCARF):
     hc, stop, sbot = 23, 62, 81
     hw = 10.2
@@ -538,12 +544,12 @@ def draw_stump(cv, mush_bright, with_fox, scarf_key=DEFAULT_STUMP_SCARF):
         cv.dot(x, y, c)
     cv.rect(xl - 5, sbot, xr + 10, sbot + 1, '#4A2A16')
 
-    # 洞底铺一条可切换配色的针织围巾，左端流苏自然垂出洞口。
     if scarf_key:
         draw_stump_scarf(cv, scarf_key)
 
     if with_fox:
-        fox = Image.open(os.path.join(ART_DIR, 'fox.png')).convert('RGBA').resize((16, 16), Image.NEAREST)
+        with Image.open(os.path.join(ART_DIR, 'fox.png')) as raw:
+            fox = raw.convert('RGBA').resize((16, 16), Image.NEAREST)
         for y in range(16):
             for x in range(16):
                 p = fox.getpixel((x, y))
@@ -551,79 +557,7 @@ def draw_stump(cv, mush_bright, with_fox, scarf_key=DEFAULT_STUMP_SCARF):
                     cv.dot(hc - 8 + x, 63 + y, p[:3])
 
 
-# 叠加地面阴影，冷暖环境光，局部暖光晕和白天窗前阳光。
-def apply_lighting(cv, time, tree_on, curt, mush_bright):
-    cv.shade(52, 62, 80, 64, 0.72)
-    cv.shade(94, 63, 109, 65, 0.72)
-    cv.shade(84, 63, 116, 64, 0.82)
-    cv.shade(7, 81, 44, 83, 0.72)
-
-    amb_lit = {
-        'day':   (1.04, 1.03, 1.02),
-        'dusk':  (0.94, 0.90, 0.96),
-        'night': (0.52, 0.56, 0.76),
-    }
-    amb_dim = {
-        'day':   (1.02, 1.01, 1.00),
-        'dusk':  (0.80, 0.78, 0.88),
-        'night': (0.36, 0.39, 0.56),
-    }
-    amb_open = amb_lit[time] if (mush_bright or tree_on) else amb_dim[time]
-    if curt == 'closed':
-        mul = 0.76 if time in ('day', 'dusk') else 0.80
-        amb = tuple(a * mul for a in amb_open)
-    else:
-        amb = amb_open
-
-    base = cv.img.copy().load()
-    for y in range(H):
-        for x in range(W):
-            # 窗帘拉开时只保留露出玻璃的本色，不被室内暖光染黄。
-            if curt == 'open' and 10 <= x < 40 and 10 <= y < 40 and x not in (24, 25) and y not in (24, 25):
-                cw = curtain_open_w(y)
-                if 5 + cw <= x <= 44 - cw:
-                    continue
-            r, g, b = base[x, y]
-            d1 = ((x - 37) ** 2 + ((y - 77) * 1.15) ** 2) ** 0.5
-            d2 = ((x - 10) ** 2 + ((y - 78) * 1.15) ** 2) ** 0.5
-            dm = min(d1, d2)
-            # 发光蘑菇暖光晕。
-            km = max(0.0, 1.0 - dm / 54.0) ** 1.5 * 0.58 if mush_bright else max(0.0, 1.0 - dm / 26.0) ** 1.5 * 0.24
-            # 姜饼屋小窗微弱暖光。
-            dg = ((x - 60) ** 2 + (y - 38) ** 2) ** 0.5
-            kg = max(0.0, 1.0 - dg / 18.0) ** 1.5 * 0.22
-            # 圣诞树和树顶星星柔光。
-            dt = ((x - 101) ** 2 + (y - 36) ** 2) ** 0.5
-            ds = ((x - 101) ** 2 + (y - 11) ** 2) ** 0.5
-            kt = max(0.0, 1.0 - dt / 34.0) ** 1.4 * 0.26 if tree_on else 0.0
-            ks = max(0.0, 1.0 - ds / 10.0) ** 1.5 * 0.24 if tree_on else 0.0
-            warm = min(1.0, km + kg + kt * 0.6)
-            r = min(255, int(r + (255 - r) * warm * 0.52))
-            g = min(255, int(g + (192 - g) * warm * 0.38))
-            b = min(255, int(b + (102 - b) * warm * 0.16))
-
-            # 夜晚或昏暗时，光源柔和提亮周围并保留角落冷夜对比。
-            if amb_open[0] < 1.0:
-                lm = max(0.0, 1.0 - dm / 66.0) ** 0.9 if mush_bright else max(0.0, 1.0 - dm / 30.0) ** 0.9 * 0.38
-                lt = (max(0.0, 1.0 - dt / 30.0) * 0.30 + ks) if tree_on else 0.0
-                lg = max(0.0, 1.0 - dg / 20.0) * 0.22
-                lift = min(1.0, lm * 0.85 + lt + lg)
-            else:
-                lift = 0.0
-            m = [a + max(0.0, 1.0 - o) * lift for a, o in zip(amb, amb_open)]
-            cv.px[x, y] = (min(255, int(r * m[0])), min(255, int(g * m[1])), min(255, int(b * m[2])))
-
-    # 白天拉开窗帘时，窗前地板落下一道柔和斜光。
-    if time == 'day' and curt == 'open':
-        for y in range(63, H):
-            t = y - 63
-            for x in range(W):
-                if 12 + t * 0.65 <= x <= 38 + t * 1.15:
-                    r, g, b = cv.px[x, y]
-                    cv.px[x, y] = (min(255, int(r * 1.08 + 6)), min(255, int(g * 1.09 + 7)), min(255, int(b * 1.12 + 9)))
-
-
-# 渲染指定状态的房间底图。
+# 房间底图总渲染入口。
 def render_room(time='night', tree_on=True, curt='open', mush_bright=True, with_fox=False, scarf_key=DEFAULT_STUMP_SCARF):
     cv = Canvas()
     draw_shell(cv)
@@ -634,7 +568,7 @@ def render_room(time='night', tree_on=True, curt='open', mush_bright=True, with_
     draw_tree(cv, tree_on)
     draw_rug(cv)
     draw_stump(cv, mush_bright, with_fox, scarf_key=scarf_key)
-    apply_lighting(cv, time, tree_on, curt, mush_bright)
+    apply_room_lighting(cv, time, tree_on, curt, mush_bright, skip_fn=(is_exposed_glass if curt == 'open' else None))
     return cv.img
 
 

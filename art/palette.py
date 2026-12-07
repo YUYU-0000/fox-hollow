@@ -1,4 +1,4 @@
-# 公共路径，调色板和像素绘图工具。
+# 公共路径，画布尺寸，狐狸调色板和像素绘制工具。
 from PIL import Image, ImageFont
 import os
 
@@ -6,10 +6,11 @@ ART_DIR = os.path.dirname(os.path.abspath(__file__))
 ASSETS_DIR = os.path.join(ART_DIR, '..', 'assets')
 PREV_DIR = os.path.join(ART_DIR, 'preview')
 
+ROOM_W, ROOM_H = 120, 90
 GW, GH = 16, 16
 HW, HH = 16, 18
 
-# 狐狸主配色。
+# 狐狸调色板。
 FOX_PAL = {
     'O': '#5A2A12',
     'F': '#F08A3A',
@@ -41,7 +42,7 @@ def load_font(size):
     return ImageFont.load_default()
 
 
-# 自动补一圈深棕外描边。
+# 外描边工具。
 def outline(g):
     out = [r[:] for r in g]
     h, w = len(g), len(g[0])
@@ -55,39 +56,46 @@ def outline(g):
     return out
 
 
-# 画眼睛和对应情绪颜色的腮红。
+# 眼睛和腮红绘制工具。
 def put_eye(g, x, y, kind, blush=None):
+    h, w = len(g), len(g[0])
+
+    def set_px(cx, cy, ch):
+        if 0 <= cy < h and 0 <= cx < w:
+            g[cy][cx] = ch
+
     if kind == 'open':
-        g[y][x] = 'W'
-        g[y][x + 1] = 'E'
-        g[y + 1][x] = 'E'
-        g[y + 1][x + 1] = 'E'
+        set_px(x, y, 'W')
+        set_px(x + 1, y, 'E')
+        set_px(x, y + 1, 'E')
+        set_px(x + 1, y + 1, 'E')
     elif kind == 'happy':
-        g[y + 1][x - 1] = 'E'
-        g[y][x] = 'E'
-        g[y + 1][x + 1] = 'E'
+        set_px(x - 1, y + 1, 'E')
+        set_px(x, y, 'E')
+        set_px(x + 1, y + 1, 'E')
     elif kind == 'drowsy':
-        g[y][x] = 'W'
-        g[y + 1][x] = 'E'
-        g[y + 1][x + 1] = 'E'
+        set_px(x, y, 'W')
+        set_px(x, y + 1, 'E')
+        set_px(x + 1, y + 1, 'E')
     elif kind == 'vdot':
-        g[y][x + 1] = 'E'
-        g[y + 1][x + 1] = 'E'
+        set_px(x + 1, y, 'E')
+        set_px(x + 1, y + 1, 'E')
     elif kind == 'shut':
-        g[y + 1][x] = 'E'
-        g[y + 1][x + 1] = 'E'
+        set_px(x, y + 1, 'E')
+        set_px(x + 1, y + 1, 'E')
     elif kind == 'shock':
-        g[y - 1][x + 1] = 'E'
-        g[y][x] = 'E'
-        g[y + 1][x + 1] = 'E'
-    if blush and y + 2 < len(g) and x - 2 >= 0:
-        if g[y + 2][x - 2] == 'P':
+        set_px(x, y - 1, 'E')
+        set_px(x - 1, y, 'E')
+        set_px(x, y + 1, 'E')
+
+    if blush and 0 <= y + 2 < h:
+        if 0 <= x - 2 < w and g[y + 2][x - 2] == 'P':
             g[y + 2][x - 2] = blush
-        if g[y + 2][x - 1] == 'W':
+        if 0 <= x - 1 < w and g[y + 2][x - 1] == 'W':
             g[y + 2][x - 1] = blush
 
 
-# 把字符画转成带描边和表情的网格。
+# 字符网格生成工具。
 def draw_grid(rows, eye=None, eyes='open', size=(GW, GH), align_bottom=True, lift=0, blush=None):
     w, h = size
     g = [list(r.ljust(w, '.')) for r in rows] + [list('.' * w) for _ in range(h - len(rows))]
@@ -104,7 +112,7 @@ def draw_grid(rows, eye=None, eyes='open', size=(GW, GH), align_bottom=True, lif
     return g
 
 
-# 字符网格转透明贴图。
+# 网格转透明贴图工具。
 def grid_to_image(g, pal=FOX_PAL, alpha_map=None):
     im = Image.new('RGBA', (len(g[0]), len(g)), (0, 0, 0, 0))
     px = im.load()
@@ -120,7 +128,7 @@ def rows_to_rgba(rows, pal, alpha_map=None):
     return grid_to_image([list(r) for r in rows], pal, alpha_map)
 
 
-# 只取橙毛上沿轮廓作为反光遮罩，不压到眼睛，腮红和蓝围巾。
+# 橙毛上沿受光遮罩生成工具。
 def rim_image(g):
     h, w = len(g), len(g[0])
     im = Image.new('RGBA', (w, h), (0, 0, 0, 0))

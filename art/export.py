@@ -1,16 +1,16 @@
-# 统一导出脚本，负责生成房间，狐狸动作，道具，特效和静态预览图。
+# 静态素材导出脚本，负责生成房间，狐狸动作，道具，特效，围巾和预览图。
 from PIL import Image, ImageDraw
 import os
 
 from palette import ART_DIR, ASSETS_DIR, PREV_DIR, grid_to_image, load_font, rim_image
-import room
 import fox_poses
 import props
+import room
 import room_fx
 import scarf
 
 
-# 导出默认房间，全部 24 种状态底图和状态拼图。
+# 房间底图和状态总览导出。
 def export_room():
     os.makedirs(ASSETS_DIR, exist_ok=True)
     os.makedirs(PREV_DIR, exist_ok=True)
@@ -52,7 +52,7 @@ def export_room():
     sheet.save(os.path.join(PREV_DIR, 'room_states.png'))
 
 
-# 导出狐狸全部动作，受光边，道具和动作预览条。
+# 狐狸动作，受光边，道具和预览图导出。
 def export_fox_and_props():
     os.makedirs(ASSETS_DIR, exist_ok=True)
     os.makedirs(PREV_DIR, exist_ok=True)
@@ -71,7 +71,8 @@ def export_fox_and_props():
     bg = (58, 40, 30)
     font = load_font(14)
 
-    for gkey, _, items in fox_poses.GROUPS:
+    strips = []
+    for gkey, title, items in fox_poses.GROUPS:
         imgs = [fox_poses.get_sprite(k) for k, _ in items]
         cw = max(im.width for im in imgs) * scale
         ch = max(im.height for im in imgs) * scale
@@ -83,48 +84,37 @@ def export_fox_and_props():
             strip.paste(big, (x, top_h + ch - big.height), big)
             d.text((x + 4, 5), f'{i + 1}.{label}', fill=(246, 231, 210), font=font)
         strip.save(os.path.join(PREV_DIR, f'{gkey}.png'))
+        strips.append((title, strip))
 
-    cols = 4
-    rows = (len(props.PROP_LABELS) + cols - 1) // cols
+    cols = 3
+    rows = (len(strips) + cols - 1) // cols
+    col_w = max(im.width for _, im in strips) + 20
+    row_h = max(im.height for _, im in strips) + 32
+    sheet = Image.new('RGB', (col_w * cols + 24, row_h * rows + 24), (42, 28, 21))
+    ds = ImageDraw.Draw(sheet)
+    for idx, (title, im) in enumerate(strips):
+        r, c = divmod(idx, cols)
+        ox = 12 + c * col_w
+        oy = 12 + r * row_h
+        ds.text((ox + 4, oy + 4), title, fill=(255, 232, 180), font=font)
+        sheet.paste(im, (ox, oy + 24))
+    sheet.save(os.path.join(PREV_DIR, 'fox_poses.png'))
+
+    p_cols = 4
+    p_rows = (len(props.PROP_LABELS) + p_cols - 1) // p_cols
     cell_w, cell_h = 104, 108
-    p_card = Image.new('RGB', (16 + cols * cell_w, 16 + rows * cell_h), bg)
-    d = ImageDraw.Draw(p_card)
+    p_card = Image.new('RGB', (16 + p_cols * cell_w, 16 + p_rows * cell_h), bg)
+    dp = ImageDraw.Draw(p_card)
     for i, (pk, label) in enumerate(props.PROP_LABELS):
-        r, c = divmod(i, cols)
+        r, c = divmod(i, p_cols)
         ox = 12 + c * cell_w
         oy = 10 + r * cell_h
         im = props.get_prop(pk)
-        sc = 4 if max(im.width, im.height) >= 12 else scale
-        big = im.resize((im.width * sc, im.height * sc), Image.NEAREST)
-        d.text((ox + 6, oy), label, fill=(246, 231, 210), font=font)
+        big = im.resize((im.width * scale, im.height * scale), Image.NEAREST)
+        dp.text((ox + 6, oy), label, fill=(246, 231, 210), font=font)
         p_card.paste(big, (ox + (cell_w - 8 - big.width) // 2, oy + 22 + (76 - big.height) // 2), big)
     p_card.save(os.path.join(PREV_DIR, 'props.png'))
 
-    f_im = props.get_prop('feather')
-    f_big = f_im.resize((f_im.width * scale, f_im.height * scale), Image.NEAREST)
-    fw = max(96, f_big.width + pad * 2)
-    f_card = Image.new('RGB', (fw, top_h + f_big.height + pad), bg)
-    d = ImageDraw.Draw(f_card)
-    d.text((pad, 5), '孔雀羽毛', fill=(246, 231, 210), font=font)
-    f_card.paste(f_big, ((fw - f_big.width) // 2, top_h), f_big)
-    f_card.save(os.path.join(PREV_DIR, 'feather.png'))
-
-    new_keys = ('stretch', 'sniff', 'reach', 'drowsy', 'cold', 'chew', 'groom', 'happy')
-    rows_imgs = [Image.open(os.path.join(PREV_DIR, f'{k}.png')) for k in new_keys]
-    col_w = max(im.width for im in rows_imgs) + 20
-    row_h = max(im.height for im in rows_imgs) + 32
-    sheet = Image.new('RGB', (col_w * 2 + 24, row_h * 4 + 24), (42, 28, 21))
-    ds = ImageDraw.Draw(sheet)
-    title_map = {k: t for k, t, _ in fox_poses.GROUPS}
-    for idx, (k, im) in enumerate(zip(new_keys, rows_imgs)):
-        r, c = divmod(idx, 2)
-        ox = 12 + c * col_w
-        oy = 12 + r * row_h
-        ds.text((ox + 4, oy + 4), title_map[k], fill=(255, 232, 180), font=font)
-        sheet.paste(im, (ox, oy + 24))
-    sheet.save(os.path.join(PREV_DIR, 'fox_new_anims.png'))
-
-    # 在空房间里摆出代表动作，方便查看整体比例。
     base = room.render_room('night', True, 'open', True, with_fox=False).convert('RGBA')
     placements = (
         ('sleep_0', 15, 63),
@@ -143,15 +133,10 @@ def export_fox_and_props():
     )
 
 
-# 导出房间局部动态特效贴图和预览。
+# 房间局部动态特效导出。
 def export_fx():
     os.makedirs(ASSETS_DIR, exist_ok=True)
     os.makedirs(PREV_DIR, exist_ok=True)
-
-    for old_i in range(4):
-        old_p = os.path.join(ASSETS_DIR, f'gift_open_{old_i}.png')
-        if os.path.exists(old_p):
-            os.remove(old_p)
 
     for k in room_fx.ALL_FX_KEYS:
         room_fx.get_fx(k).save(os.path.join(ASSETS_DIR, f'{k}.png'))
@@ -173,7 +158,7 @@ def export_fx():
     sheet.save(os.path.join(PREV_DIR, 'room_fx.png'))
 
 
-# 导出四种树洞围巾贴图和狐狸换色预览图。
+# 四种围巾贴图和换色预览导出。
 def export_scarves():
     os.makedirs(ASSETS_DIR, exist_ok=True)
     os.makedirs(PREV_DIR, exist_ok=True)
@@ -189,7 +174,6 @@ def export_scarves():
     small = load_font(13)
     bg = (36, 24, 18)
 
-    # 每行展示一种围巾的树洞铺法，以及狐狸戴上同款围巾的四个姿态。
     pose_keys = ('sit_0', 'happy_0', 'walk_1', 'sleep_0')
     pscale = 6
     pw = 16 * pscale

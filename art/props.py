@@ -1,4 +1,4 @@
-# 互动小道具和礼盒彩蛋定义，黑猫和小蝴蝶按原图外观缩成同像素网格小图。
+# 礼盒彩蛋和空盒星光像素定义。
 from palette import rows_to_rgba
 
 CAT_PAL = {
@@ -68,8 +68,7 @@ SPARKLES_PAL = {
     'B': '#C8E0F8',
 }
 
-# 小黑猫，内耳，腮红和小鼻子用三种不同色阶区分。
-CAT_ROWS = [
+CAT_ROWS = (
     '.A.....A.',
     'AiA...AiA',
     'ABBAAABBA',
@@ -78,18 +77,17 @@ CAT_ROWS = [
     'APBBnBBPA',
     '.ABBBBBA.',
     '..AAAAA..',
-]
+)
 
-# 小蝴蝶，不加外描边，保留触角，蓝翅高光和下翅粉色点缀。
-BUTTERFLY_ROWS = [
+BUTTERFLY_ROWS = (
     '..A.A..',
     'CD.A.DC',
     'CBBABBC',
     '.BBABB.',
     '.BEAEB.',
-]
+)
 
-FEATHER_ROWS = [
+FEATHER_ROWS = (
     '.dgd.',
     'dlyld',
     'gynyg',
@@ -99,52 +97,52 @@ FEATHER_ROWS = [
     '.gs..',
     '.s...',
     '.k...',
-]
+)
 
-GHOST_ROWS = [
+GHOST_ROWS = (
     '.WWW.',
     'WWWWW',
     'WEWEW',
     'WPWPW',
     'WWsWW',
     'W.W.W',
-]
+)
 
-APPLE_ROWS = [
+APPLE_ROWS = (
     '..tGg',
     '.RtR.',
     'RHRRR',
     'RRRRr',
     'RRrrr',
     '.ddd.',
-]
+)
 
-BELL_ROWS = [
+BELL_ROWS = (
     '.R.R.',
     '..r..',
     '.HGD.',
     'HGGGD',
     'GGGGD',
     '..Y..',
-]
+)
 
-STAR_ROWS = [
+STAR_ROWS = (
     '..H..',
     '.HYG.',
     'HYYGD',
     '.YYG.',
     '.D.D.',
-]
+)
 
-# 空盒抽到的星光闪片特效。
-SPARKLES_ROWS = [
+SPARKLES_ROWS = (
     '.Y...',
     'YWY..',
     '.Y.B.',
     '...Y.',
     '..YWY',
-]
+)
 
+# 道具贴图表和分类。
 PROPS = {
     'cat':       lambda: rows_to_rgba(CAT_ROWS, CAT_PAL),
     'butterfly': lambda: rows_to_rgba(BUTTERFLY_ROWS, BUTTERFLY_PAL),
