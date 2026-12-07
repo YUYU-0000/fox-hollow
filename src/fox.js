@@ -57,6 +57,8 @@
       this.rimColor = null;
       this.task = 0;
       this.jump = null;
+      this.cool = {};
+      this.bursts = {};
       this.hook('init');
       this.idle(rnd(0.6, 1.4));
     }
@@ -116,6 +118,26 @@
       if (this.state === 'fall') return 'walk_2';
       if (this.state === 'idle' && this.blinking > 0) return this.look('sit_1');
       return this.look('sit_0');
+    }
+
+    // 睡眠优先的随机注意与连点分组判定。
+    notice(key, chance, hitCool = null, missCool = null) {
+      if (this.sleepBusy()) return false;
+      const now = Nest.clock;
+      if (now < (this.cool[key] || 0)) return false;
+      if (!Nest.roll(chance, key)) {
+        if (missCool) this.cool[key] = now + rnd(missCool[0], missCool[1]);
+        return false;
+      }
+      if (hitCool) this.cool[key] = now + rnd(hitCool[0], hitCool[1]);
+      return true;
+    }
+
+    inBurst(key, span) {
+      const now = Nest.clock;
+      const active = now < (this.bursts[key] || 0);
+      this.bursts[key] = now + span;
+      return active;
     }
 
     // 离开高处或树洞回到地板。

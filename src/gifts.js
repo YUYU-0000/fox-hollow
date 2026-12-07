@@ -38,8 +38,8 @@
       else if (entries[i].phase !== 'close') closeEntry(entries[i]);
     }
     const box = BOXES[idx];
-    entries.push({ box, boxIdx: idx, kind, phase: 'open', t: 0, sparkT: 0.4, pokeT: 0, autoClose });
-    Nest.fx.sparkle(box.x + box.w / 2, box.y - 1, 2);
+    entries.push({ box, boxIdx: idx, kind, phase: 'open', t: 0, sparkT: 0.9, pokeT: 0, autoClose });
+    Nest.fx.sparkle(box.x + box.w / 2, box.y - 2, 1, 'back', 0.60);
   }
 
   function close(boxIdx) {
@@ -63,7 +63,7 @@
         if (x >= ix - 2 && x <= ix + im.width + 2 && y >= iy - 2 && y <= iy + im.height + 2) {
           cur.pokeT = 0.22;
           keepOpen(2.4, cur.boxIdx);
-          Nest.fx.sparkle(ix + im.width / 2, iy + im.height / 2, 2);
+          Nest.fx.sparkle(ix + im.width / 2, iy + 1, 1, 'back', 0.65);
           return true;
         }
       }
@@ -95,8 +95,8 @@
       } else if (e.phase === 'show') {
         e.sparkT -= dt;
         if (SELF_LIT.includes(e.kind) && e.sparkT <= 0) {
-          e.sparkT = Nest.rnd(0.65, 1.1);
-          Nest.fx.sparkle(e.box.x + e.box.w / 2, e.box.y - 3, 1);
+          e.sparkT = Nest.rnd(1.2, 1.9);
+          Nest.fx.sparkle(e.box.x + e.box.w / 2, e.box.y - 3, 1, 'back', 0.55);
         }
         if (e.autoClose > 0 && e.t >= e.autoClose) { closeEntry(e); Nest.emit('giftClosed', e.boxIdx); }
       } else if (e.phase === 'close' && e.t >= CLOSE_DUR) {

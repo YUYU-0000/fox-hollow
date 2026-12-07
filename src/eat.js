@@ -11,10 +11,6 @@
       this.fed = [];
       this.eating = null;
       this.hover = 0;
-      this.cookieCoolUntil = 0;
-      this.mugCoolUntil = 0;
-      this.plateCoolUntil = 0;
-      this.refuseCoolUntil = 0;
     }
 
     stop() {
@@ -178,12 +174,7 @@
 
     // 外部投喂与放置响应。
     cookieDropped(c) {
-      if (!this.free() || this.full() || Nest.clock < this.cookieCoolUntil) return;
-      if (!Nest.roll(0.40, 'cookieNotice')) {
-        this.cookieCoolUntil = Nest.clock + rnd(8, 12);
-        return;
-      }
-      this.cookieCoolUntil = Nest.clock + rnd(18, 28);
+      if (!this.free() || this.full() || !this.notice('cookieNotice', 0.40, [18, 28], [8, 12])) return;
       Nest.after(rnd(0.35, 0.80), () => {
         if (!this.free() || !Nest.food.floor.includes(c) || !c.rest || c.fading) return;
         this.interrupt();
@@ -192,13 +183,8 @@
     }
 
     mugPlaced(mug) {
-      if (!this.free() || !Nest.food.mugReady() || Nest.clock < this.mugCoolUntil) return;
-      if (!this.mugNear(mug, 32, 14)) return;
-      if (!Nest.roll(0.35, 'mugNotice')) {
-        this.mugCoolUntil = Nest.clock + rnd(10, 16);
-        return;
-      }
-      this.mugCoolUntil = Nest.clock + rnd(22, 34);
+      if (!this.free() || !Nest.food.mugReady() || !this.mugNear(mug, 32, 14)) return;
+      if (!this.notice('mugNotice', 0.35, [22, 34], [10, 16])) return;
       Nest.after(rnd(0.35, 0.75), () => {
         if (!this.free() || !this.mugNear(mug, 32, 14)) return;
         this.interrupt();
@@ -207,13 +193,8 @@
     }
 
     platePlaced(plate) {
-      if (!this.free() || this.full() || !Nest.food.plateReady() || Nest.clock < this.plateCoolUntil) return;
-      if (Math.abs(plate.x - this.x) > 34) return;
-      if (!Nest.roll(0.35, 'plateNotice')) {
-        this.plateCoolUntil = Nest.clock + rnd(10, 16);
-        return;
-      }
-      this.plateCoolUntil = Nest.clock + rnd(22, 34);
+      if (!this.free() || this.full() || !Nest.food.plateReady() || Math.abs(plate.x - this.x) > 34) return;
+      if (!this.notice('plateNotice', 0.35, [22, 34], [10, 16])) return;
       Nest.after(rnd(0.40, 0.85), () => {
         if (!this.free() || !Nest.food.plateReady() || Math.abs(plate.x - this.x) > 34) return;
         this.interrupt();
@@ -224,11 +205,11 @@
     takeCookie(x, y, accepted = false) {
       const m = this.mouth();
       if (Math.hypot(x - m.x, y - m.y) > FEED_DIST || ['held', 'fall', 'jump'].includes(this.state)) return false;
-      if (this.sleeping() || this.goingToBed) { this.sqv += 0.6; return false; }
+      if (this.sleepBusy()) return false;
       if (!this.canHandFeed()) return false;
       if (!accepted && !this.wantsCookie()) {
-        if (Nest.clock >= this.refuseCoolUntil) {
-          this.refuseCoolUntil = Nest.clock + 2.5;
+        if (Nest.clock >= (this.cool.refuse || 0)) {
+          this.cool.refuse = Nest.clock + 2.5;
           this.refuse();
         }
         return false;
@@ -252,13 +233,12 @@
 
     updateHover(dt) {
       const c = Nest.food.carry, m = this.mouth();
-      if (!c || Math.hypot(c.x - m.x, c.y - m.y) > FEED_DIST) { this.hover = 0; return; }
+      if (!c || this.sleepBusy() || Math.hypot(c.x - m.x, c.y - m.y) > FEED_DIST) { this.hover = 0; return; }
       this.hover += dt;
-      if (this.sleeping() || this.goingToBed) { if (this.hover > 0.8) { this.hover = 0; this.sqv += 0.6; } return; }
       if (this.hover < 0.35 || !this.canHandFeed()) return;
       this.hover = -3;
       if (!this.wantsCookie()) {
-        this.refuseCoolUntil = Nest.clock + 2.5;
+        this.cool.refuse = Nest.clock + 2.5;
         return this.refuse();
       }
       const carried = Nest.food.takeCarry();

@@ -13,7 +13,6 @@
       this.roughThrows = [];
       this.recent = [];
       this.restStreak = 0;
-      this.envCoolUntil = 0;
       this.mood = Math.random() < 0.55 ? 'lively' : 'cozy';
       this.moodUntil = Nest.clock + rnd(50, 100);
     }
@@ -209,26 +208,23 @@
 
     // 环境响应。
     glanceAt(tx) {
-      if (this.sleepBusy() || this.state !== 'idle' || Nest.clock < this.envCoolUntil) return;
-      if (!Nest.roll(0.30, 'envGlance')) {
-        this.envCoolUntil = Nest.clock + rnd(6, 10);
-        return;
-      }
-      this.envCoolUntil = Nest.clock + rnd(14, 22);
+      if (this.state !== 'idle' || !this.notice('envGlance', 0.30, [14, 22], [6, 10])) return;
       this.face = tx >= this.x ? 1 : -1;
       this.play([{ img: 'idle_1', d: 0.24, sq: 1.0 }, { img: 'sit_2', d: 0.55 }, { img: 'sit_0', d: 0.2 }]);
     }
 
     mushChanged(bright) {
+      if (this.sleepBusy()) return;
       if (!bright && this.warming && this.state === 'act') {
         this.interrupt();
         return this.play([{ img: 'sit_2', d: 0.45, sq: 1.2, fn: () => this.emote('question') }, { img: 'sit_0', d: 0.25 }]);
       }
-      if (bright && this.shivering && this.state === 'idle' && Nest.roll(0.65, 'warmNotice')) return this.warmMush();
+      if (bright && this.shivering && this.state === 'idle' && this.notice('warmNotice', 0.65, [12, 20])) return this.warmMush();
       this.glanceAt(37);
     }
 
     curtainChanged(curt) {
+      if (this.sleepBusy()) return;
       if (curt === 'closed' && this.onHighSpot() && !['held', 'fall'].includes(this.state)) {
         this.interrupt();
         this.emote('question');

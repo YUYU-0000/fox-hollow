@@ -17,11 +17,10 @@
   Nest.food.feedAt = (x, y) => fox.takeCookie(x, y);
 
   Nest.on('meteor', () => fox.meteor());
-  Nest.on('mush', (bright) => { fox.mushChanged(bright); if (bright) fox.lightChanged(0.9); });
-  Nest.on('tree', (on) => { fox.treeChanged(); if (on) fox.lightChanged(0.4); });
+  Nest.on('mush', (bright) => fox.mushChanged(bright));
+  Nest.on('tree', () => fox.treeChanged());
   Nest.on('gingerbread', () => fox.ghChanged());
-  Nest.on('curtain', (curt) => { fox.curtainChanged(curt); if (curt === 'open' && Nest.room.daylight()) fox.lightChanged(0.7); });
-  Nest.on('thud', (x) => fox.heardThud(x));
+  Nest.on('curtain', (curt) => fox.curtainChanged(curt));
   Nest.on('cookieLanded', (c) => fox.cookieDropped(c));
   Nest.on('mugPlaced', (mug) => fox.mugPlaced(mug));
   Nest.on('platePlaced', (plate) => fox.platePlaced(plate));

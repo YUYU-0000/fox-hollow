@@ -115,17 +115,12 @@
   };
   food.scoopToPaws = (x, y, targetFn) => FX.scoopToPaws(x, y, targetFn);
 
-  const emitThud = (it, cx = it.x + it.w / 2) => {
-    if (!it.thudded) { it.thudded = true; Nest.emit('thud', cx); }
-  };
-
   function settle(it, surfaceY, onRug = false, impactVy = 0) {
     const m = MAT[it.id];
     it.y = surfaceY - it.h;
     it.vy = 0;
     it.vx = 0;
     it.state = 'rest';
-    emitThud(it);
     if (onRug) {
       it.hop = 0;
       it.oy = clamp(impactVy * 0.008, 0.70, 1.25);
@@ -252,7 +247,6 @@
       if (it.vy > 0 && it.bottom() >= floorY) {
         const hitVy = it.vy;
         it.y = floorY - it.h;
-        emitThud(it, cx);
         if (it === mug && mug.level > 0 && hitVy > 65) Nest.fx.droplet(cx, it.y);
         if (it === plate && plate.cookies > 0 && hitVy > 95) Nest.fx.crumb(cx, it.y, floorY, 1);
         if (!onRug && hitVy > m.minVy) {

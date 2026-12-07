@@ -165,10 +165,14 @@
     droplet(x, y, col = '#965830') {
       add({ x, y, vx: rnd(-2.0, 2.4), vy: -5.8, g: 48, life: 0.34, color: col, alpha: 0.88, lit: true });
     },
-    sparkle(x, y, n = 2) {
+    sparkle(x, y, n = 1, layer = 'back', alpha = 0.65) {
       const cols = ['#FFE680', '#FFF8D6', '#C8E6FF'];
       for (let i = 0; i < n; i++) {
-        add({ x: x + rnd(-4, 4), y: y + rnd(-3, 1), vx: rnd(-2.5, 2.5), vy: -rnd(3.5, 6.5), sway: 0.10, life: rnd(0.8, 1.25), color: cols[i % 3] });
+        add({
+          x: x + rnd(-2.5, 2.5), y: y + rnd(-2.0, 0.5),
+          vx: rnd(-1.6, 1.6), vy: -rnd(2.2, 4.0), sway: 0.06,
+          life: rnd(0.55, 0.85), color: cols[i % 3], alpha, layer,
+        });
       }
     },
     fur(x, y, n = 4) {
@@ -177,9 +181,13 @@
         add({ x: x + rnd(-4.5, 4.5), y: y + rnd(-3.0, 2.0), vx: rnd(-7, 7), vy: -rnd(5, 11), g: 12, sway: 0.18, life: rnd(0.95, 1.45), color: cols[i % 3], lit: true });
       }
     },
-    flutter(x, y, cols = ['#B9D4F4', '#FFF1DC', '#F49AA0'], n = 5) {
+    flutter(x, y, cols = ['#B9D4F4', '#FFF1DC', '#F49AA0'], n = 3, layer = 'front', alpha = 0.80) {
       for (let i = 0; i < n; i++) {
-        add({ x: x + rnd(-5, 5), y: y + rnd(-4, 2), vx: rnd(-4, 4), vy: -rnd(3.5, 8.0), sway: 0.16, life: rnd(0.85, 1.35), color: cols[i % cols.length], lit: true });
+        add({
+          x: x + rnd(-3.5, 3.5), y: y + rnd(-3, 1.5),
+          vx: rnd(-2.8, 2.8), vy: -rnd(2.6, 5.6), sway: 0.12,
+          life: rnd(0.65, 1.05), color: cols[i % cols.length], alpha, layer, lit: true,
+        });
       }
     },
     wisp(x, y, alpha = 0.48, layer = 'back') {

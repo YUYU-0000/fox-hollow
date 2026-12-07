@@ -307,31 +307,6 @@
       ], () => { this.setState('sleep'); this.sleepingFlag = true; });
     }
 
-    lightChanged(strong) {
-      if (this.sleeping()) this.disturbed(Nest.roll(0.15 + 0.25 * strong, 'lightWake'), 'light');
-    }
-
-    heardThud(x) {
-      if (this.sleeping() && Math.abs(x - this.x) < 22) this.disturbed(Nest.roll(0.45, 'thudWake'), 'thud');
-    }
-
-    disturbed(wake, how) {
-      const inHollow = this.inHollow();
-      this.task++;
-      if (this.bumpAnnoy(how === 'thud' ? 1.5 : 1.3) >= ANNOY_LIMIT) return this.wakeAnnoyed();
-      if (!wake) return this.tuckBack();
-      this.resetSleepFlags();
-      if (this.sleepTime()) this.alert = Math.max(this.alert, rnd(48, 66));
-      const start = how === 'thud'
-        ? [{ img: 'drowsy_2', d: 0.65, sq: 1.8, fn: () => this.emote('exclaim') }]
-        : [{ img: 'sleep_0', d: 0.24, wig: 0.8 }];
-      this.play([...start, { img: 'drowsy_0', d: 0.85, fn: () => this.emote('dots') }, { img: 'sit_0', d: 0.3 }],
-        this.guard(() => {
-          if (inHollow) this.exitHollow(() => this.idle(0.4));
-          else this.idle(0.4);
-        }));
-    }
-
     wakeAnnoyed() {
       const inHollow = this.inHollow();
       this.clearSleepiness();

@@ -5,7 +5,7 @@
 
   function create(id, w, h, x, y, extra = {}) {
     return Object.assign({
-      id, w, h, x, y, vx: 0, vy: 0, state: 'rest', hop: 0, thudded: false,
+      id, w, h, x, y, vx: 0, vy: 0, state: 'rest', hop: 0,
       ox: 0, ovx: 0, oy: 0, ovy: 0, ax: null, ay: null, avx: 0, avy: 0,
       bottom() { return this.y + this.h; },
       center() { return { x: this.x + this.w / 2, y: this.y + this.h / 2 }; },
@@ -97,7 +97,6 @@
     it.y += it.oy;
     still(it);
     it.state = 'fall';
-    it.thudded = false;
     it.vx = clamp(vx * 0.55, -90, 90);
     it.vy = clamp(vy * 0.45, -100, 100);
     return clamp(Math.round(it.bottom()), b.floorDef, b.floorMax);
@@ -176,10 +175,6 @@
       it.vx = 0;
       it.vy = 0;
       it.state = 'rest';
-      if (!it.thudded) {
-        it.thudded = true;
-        Nest.emit('thud', it.x + it.w / 2);
-      }
       if (onRug) {
         it.hop = 0;
         it.oy = clamp(hitVy * 0.008, 0.70, 1.20);

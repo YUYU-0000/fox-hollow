@@ -7,7 +7,7 @@
     const bx = box.x + box.w / 2, by = box.y;
     if (kind === 'butterfly') {
       return [
-        { img: 'walk_1', d: 0.42, dy: (t) => Math.sin((Math.PI * t) / 0.42) * 4.5, fn: () => Nest.fx.flutter(bx, by - 4, ['#B9D4F4', '#FFF1DC', '#F49AA0'], 5) },
+        { img: 'walk_1', d: 0.42, dy: (t) => Math.sin((Math.PI * t) / 0.42) * 4.5, fn: () => Nest.fx.flutter(bx, by - 4, ['#B9D4F4', '#FFF1DC', '#F49AA0'], 2, 'back', 0.65) },
         { img: 'happy_0', d: 1.05, sq: 1.8, fn: () => { Nest.fx.dust(fox.x, fox.floor, 3); fox.emote('heart'); } },
       ];
     }
@@ -21,13 +21,13 @@
       ];
     }
     if (kind === 'bell') {
-      return [{ img: 'idle_1', d: 1.35, sq: 1.4, fn: () => { fox.emote('note'); Nest.fx.sparkle(bx, by - 3, 2); } }];
+      return [{ img: 'idle_1', d: 1.35, sq: 1.4, fn: () => fox.emote('note') }];
     }
     if (kind === 'star') {
-      return [{ img: 'sniff_1', d: 1.35, sq: 1.4, fn: () => { fox.emote('star'); Nest.fx.sparkle(bx, by - 3, 2); } }];
+      return [{ img: 'sniff_1', d: 1.35, sq: 1.4, fn: () => fox.emote('star') }];
     }
     if (kind === 'feather') {
-      return [{ img: 'happy_0', d: 1.35, sq: 1.6, fn: () => { fox.emote('heart'); Nest.fx.flutter(bx, by - 5, ['#48B296', '#E8BA4A', '#46B4DC'], 5); } }];
+      return [{ img: 'happy_0', d: 1.35, sq: 1.6, fn: () => { fox.emote('heart'); Nest.fx.flutter(bx, by - 5, ['#48B296', '#E8BA4A', '#46B4DC'], 2, 'back', 0.65); } }];
     }
     if (kind === 'ghost') {
       return [
@@ -39,7 +39,7 @@
         { img: 'shock_1', d: 1.05, sq: 1.0 },
       ];
     }
-    return [{ img: 'sit_2', d: 1.35, sq: 1.2, fn: () => { fox.emote('question'); fox.emoteSweat(-6 * fox.face, -5); Nest.fx.sparkle(bx, by - 3, 2); } }];
+    return [{ img: 'sit_2', d: 1.35, sq: 1.2, fn: () => { fox.emote('question'); fox.emoteSweat(-6 * fox.face, -5); } }];
   }
 
   class Play {
@@ -47,10 +47,6 @@
       this.openedGiftBox = -1;
       this.watchingGiftBox = -1;
       this.giftSeq = 0;
-      this.giftBurstUntil = 0;
-      this.giftCoolUntil = 0;
-      this.scarfBurstUntil = 0;
-      this.scarfCoolUntil = 0;
     }
 
     stop() {
@@ -106,17 +102,13 @@
         this.watchingGiftBox = -1;
         if (this.state === 'act') { this.interrupt(); this.idle(0.3); }
       }
-      const now = Nest.clock;
-      const inBurst = now < this.giftBurstUntil;
-      this.giftBurstUntil = now + 12;
-      if (inBurst || now < this.giftCoolUntil || !this.free()) return;
+      if (!this.free() || this.inBurst('gift', 12) || Nest.clock < (this.cool.giftNotice || 0)) return;
       const seq = ++this.giftSeq;
       Nest.after(0.55, () => {
         if (seq !== this.giftSeq || !this.free()) return;
         const cur = Nest.gifts.current();
-        if (!cur) { this.giftBurstUntil = 0; return; }
-        if (!Nest.roll(0.30, 'giftNotice')) return;
-        this.giftCoolUntil = Nest.clock + Nest.rnd(24, 38);
+        if (!cur) { this.bursts.gift = 0; return; }
+        if (!this.notice('giftNotice', 0.30, [24, 38])) return;
         this.reactToGift(cur);
       }, this);
     }
@@ -189,7 +181,7 @@
             { img: 'reach_0', d: 0.25 },
             { img: 'reach_1', d: 0.35, sq: 1.8, fn: () => {
               Nest.scarf.swap();
-              Nest.fx.flutter(this.x, this.y - 7, ['#FFF1DC', '#F49AA0', '#B9D4F4'], 5);
+              Nest.fx.flutter(this.x, this.y - 7, ['#FFF1DC', '#F49AA0', '#B9D4F4'], 3);
             } },
             { img: 'happy_0', d: 0.55, sq: 1.6, fn: () => this.emote('heart') },
           ], this.guard(() => {
@@ -206,12 +198,8 @@
     }
 
     stumpScarfChanged() {
-      const now = Nest.clock;
-      const inBurst = now < this.scarfBurstUntil;
-      this.scarfBurstUntil = now + 10;
-      if (inBurst || now < this.scarfCoolUntil || !this.free()) return;
-      if (Nest.roll(0.28, 'scarfNotice')) {
-        this.scarfCoolUntil = now + Nest.rnd(22, 34);
+      if (!this.free() || this.inBurst('scarf', 10)) return;
+      if (this.notice('scarfNotice', 0.28, [22, 34])) {
         this.interrupt();
         this.swapScarf();
       } else {

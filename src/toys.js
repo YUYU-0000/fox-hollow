@@ -6,9 +6,6 @@
     init() {
       this.writingBook = null;
       this.usingCamera = null;
-      this.bookCoolUntil = 0;
-      this.camCoolUntil = 0;
-      this.snapCoolUntil = 0;
     }
 
     stop() {
@@ -56,13 +53,8 @@
     }
 
     bookNoticed(it) {
-      if (!this.free() || Nest.clock < this.bookCoolUntil) return;
-      if (!Nest.book.ready() || Math.hypot(it.x + 4 - this.x, it.bottom() - this.y) > 48) return;
-      if (!Nest.roll(0.30, 'bookNotice')) {
-        this.bookCoolUntil = Nest.clock + Nest.rnd(8, 12);
-        return;
-      }
-      this.bookCoolUntil = Nest.clock + Nest.rnd(22, 34);
+      if (!this.free() || !Nest.book.ready() || Math.hypot(it.x + 4 - this.x, it.bottom() - this.y) > 48) return;
+      if (!this.notice('bookNotice', 0.30, [22, 34], [8, 12])) return;
       Nest.after(0.45, () => {
         if (!this.free() || !Nest.book.ready()) return;
         this.interrupt();
@@ -104,12 +96,7 @@
 
     // 响应手动拍照并随机转身看镜头。
     cameraSnapped(it, by) {
-      if (by !== 'user' || !this.free() || Nest.clock < this.snapCoolUntil) return;
-      if (!Nest.roll(0.40, 'camSnapNotice')) {
-        this.snapCoolUntil = Nest.clock + Nest.rnd(6, 10);
-        return;
-      }
-      this.snapCoolUntil = Nest.clock + Nest.rnd(12, 18);
+      if (by !== 'user' || !this.free() || !this.notice('camSnapNotice', 0.40, [12, 18], [6, 10])) return;
       this.interrupt();
       this.face = it.x + 4 >= this.x ? 1 : -1;
       const high = it.bottom() < 64;
@@ -122,13 +109,8 @@
     }
 
     cameraNoticed(it) {
-      if (!this.free() || Nest.clock < this.camCoolUntil) return;
-      if (!Nest.camera.ready() || Math.hypot(it.x + 4 - this.x, it.bottom() - this.y) > 48) return;
-      if (!Nest.roll(0.30, 'camNotice')) {
-        this.camCoolUntil = Nest.clock + Nest.rnd(8, 12);
-        return;
-      }
-      this.camCoolUntil = Nest.clock + Nest.rnd(22, 34);
+      if (!this.free() || !Nest.camera.ready() || Math.hypot(it.x + 4 - this.x, it.bottom() - this.y) > 48) return;
+      if (!this.notice('camNotice', 0.30, [22, 34], [8, 12])) return;
       Nest.after(0.45, () => {
         if (!this.free() || !Nest.camera.ready()) return;
         this.interrupt();
