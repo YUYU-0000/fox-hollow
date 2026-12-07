@@ -101,26 +101,34 @@ def apply_room_lighting(cv, time, tree_on, curt, mush_bright, skip_fn=None):
 
 # 角色所在位置的环境光和毛边反光采样。
 def sample_fox_light(cx, cy, time='night', mush_bright=True, tree_on=True, curt='open'):
+    ml = float(mush_bright)
     fx, fy = cx, cy - 6
-    amb, amb_open = ambient_state(time, tree_on, curt, mush_bright)
+    amb_b, amb_open_b = ambient_state(time, tree_on, curt, True)
+    amb_d, amb_open_d = ambient_state(time, tree_on, curt, False)
+    amb = tuple(d + (b - d) * ml for b, d in zip(amb_b, amb_d))
+    amb_open = tuple(d + (b - d) * ml for b, d in zip(amb_open_b, amb_open_d))
 
     d1 = math.hypot(fx - 37, (fy - 77) * 1.15)
     d2 = math.hypot(fx - 10, (fy - 78) * 1.15)
     dm = min(d1, d2)
     dt = math.hypot(fx - 101, fy - 36)
-    km = max(0.0, 1.0 - dm / 54.0) ** 1.5 * 0.58 if mush_bright else max(0.0, 1.0 - dm / 26.0) ** 1.5 * 0.24
+    km_b = max(0.0, 1.0 - dm / 54.0) ** 1.5 * 0.58
+    km_d = max(0.0, 1.0 - dm / 26.0) ** 1.5 * 0.24
+    km = km_d + (km_b - km_d) * ml
     kt = max(0.0, 1.0 - dt / 34.0) ** 1.4 * 0.24 if tree_on else 0.0
     warm = min(1.0, km + kt * 0.6)
 
     if amb_open[0] < 1.0:
-        lm = max(0.0, 1.0 - dm / 66.0) ** 0.9 if mush_bright else max(0.0, 1.0 - dm / 30.0) ** 0.9 * 0.38
+        lm_b = max(0.0, 1.0 - dm / 66.0) ** 0.9
+        lm_d = max(0.0, 1.0 - dm / 30.0) ** 0.9 * 0.38
+        lm = lm_d + (lm_b - lm_d) * ml
         lt = max(0.0, 1.0 - dt / 30.0) * 0.30 if tree_on else 0.0
         lift = min(1.0, lm * 0.85 + lt)
     else:
         lift = 0.0
     m = tuple(a + max(0.0, 1.0 - o) * lift for a, o in zip(amb, amb_open))
 
-    warm_rim = min(0.42, max(0.0, 1.0 - dm / 34.0) * (0.42 if mush_bright else 0.16))
+    warm_rim = min(0.42, max(0.0, 1.0 - dm / 34.0) * (0.16 + 0.26 * ml))
     tree_rim = min(0.32, max(0.0, 1.0 - dt / 32.0) * 0.32) if tree_on else 0.0
     sun_rim = 0.26 if (time == 'day' and curt == 'open' and in_sunbeam(cx, cy)) else 0.0
     if max(warm_rim, tree_rim) >= sun_rim:

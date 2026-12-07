@@ -5,17 +5,17 @@ import math
 from anim_core import Fox, compose_frame, draw_stump_scarf_1x, save_gif
 import room
 from scarf import SCARF_ORDER
-from scene_fx import Ambient, DT, EPS, Fx, GRAV, GiftPop, GiftReactor, HELD_REACTIONS, ease_out, load
+from scene_fx import Ambient, DT, EPS, Fx, GRAV, GiftPop, GiftReactor, HELD_REACTIONS, ease_out, load, smoothstep
 
 
 # 清晨起床伸懒腰，去地毯歪头。
 def make_daily():
     bg = load('room_day_on_open_bright.png')
-    fox = Fox(23, 79, face=1, pose='sleep_0')
+    fox = Fox(23, 80, face=1, pose='sleep_0')
     fx, amb = Fx(1), Ambient(1)
     frames = []
     stage, sf = 'sleep', 0
-    for f in range(236):
+    for f in range(240):
         sec = f * DT
         sf += 1
         st = sf * DT
@@ -132,12 +132,12 @@ def make_unbox_2():
 # 闻热可可，跳上窗台拍水晶球。
 def make_cocoa_globe():
     bg = load('room_dusk_on_open_bright.png')
-    fox = Fox(65, 69, face=1, pose='sniff_0')
+    fox = Fox(68, 68, face=1, pose='sniff_0')
     fx, amb = Fx(3), Ambient(3)
     frames = []
     stage, sf = 'sniff', 0
     globe_t = None
-    for f in range(256):
+    for f in range(266):
         sec = f * DT
         sf += 1
         st = sf * DT
@@ -171,7 +171,7 @@ def make_cocoa_globe():
         elif stage == 'pause_stump':
             if st + EPS >= 0.65:
                 stage, sf = 'jump_win', 0
-                fox.start_jump(25, room.WIN_SILL_Y, dur=0.46, h=9.0, pose='walk_1')
+                fox.start_jump(22, room.WIN_SILL_Y, dur=0.46, h=9.0, pose='walk_1')
         elif stage == 'jump_win':
             if fox.step_jump(fx):
                 stage, sf = 'pause_win', 0
@@ -224,7 +224,9 @@ def make_cold_warm():
                 fox.pose = 'cold_0'
                 fox.squish(2.0)
         elif stage == 'warm_up':
-            fox.pose = 'cold_0'
+            fox.pose = 'cold_0' if st < 0.55 else ('sit_1' if st < 0.75 else 'drowsy_0')
+            if sf in (8, 18):
+                fx.sparkle(fox.x - 4, fox.y - 5, 1)
             if st + EPS >= 1.25:
                 stage, sf = 'shake', 0
                 fox.face = 1
@@ -253,19 +255,19 @@ def make_sleep_night():
     frames = []
     stage, sf = 'drowsy', 0
     dim_t = None
-    for f in range(264):
+    for f in range(268):
         sec = f * DT
         sf += 1
         st = sf * DT
         fox.t += DT
         if dim_t is None:
             cv = bg_bright.copy()
-            mb = True
+            ml = 1.0
         else:
             k = min(1.0, (sec - dim_t) / 1.0)
             cv = Image.blend(bg_bright, bg_dim, k)
-            mb = k < 0.5
-        amb.step_and_draw(cv, fx, sec, mush_bright=mb, star_t=0.40)
+            ml = 1.0 - k
+        amb.step_and_draw(cv, fx, sec, mush_bright=(ml > 0.4), star_t=0.40)
 
         if stage == 'drowsy':
             fox.pose = 'drowsy_0' if st < 0.75 else ('drowsy_1' if st < 1.50 else 'drowsy_2')
@@ -284,7 +286,7 @@ def make_sleep_night():
                 fox.squish(2.4)
             if st + EPS >= 0.80:
                 stage, sf = 'into_den', 0
-                fox.start_jump(23, 79, dur=0.46, h=9.0, pose='walk_1')
+                fox.start_jump(23, 80, dur=0.46, h=9.0, pose='walk_1')
         elif stage == 'into_den':
             if fox.step_jump(fx):
                 stage, sf = 'settle', 0
@@ -301,11 +303,11 @@ def make_sleep_night():
             if sf in (10, 34):
                 fx.z(26, 68)
 
-        frames.append(compose_frame(cv, fox, fx, mush_bright=mb, shadow=(stage != 'sleep')))
+        frames.append(compose_frame(cv, fox, fx, mush_bright=ml, shadow=(stage != 'sleep')))
     save_gif(frames, 'fox_sleep_night', stage)
 
 
-# 鼠标拎起回弹，落地抖毛理围巾后再摸头开心。
+# 鼠标拎起惯性摆动，抛落抖毛理围巾后再摸头开心。
 def make_held_happy():
     bg = load('room_night_on_open_bright.png')
     fox = Fox(64, 81, face=1, pose='sit_0')
@@ -313,8 +315,9 @@ def make_held_happy():
     frames = []
     stage, sf = 'wait', 0
     cur_x, cur_y = 92.0, 22.0
+    pat_x0, pat_y0 = 64.0, 34.0
     show_cur = True
-    for f in range(240):
+    for f in range(256):
         sec = f * DT
         sf += 1
         st = sf * DT
@@ -324,38 +327,48 @@ def make_held_happy():
         fox.wig = 0.0
 
         if stage == 'wait':
-            fox.pose = 'sit_1' if 0.35 < st < 0.50 else 'sit_0'
-            k = min(1.0, st / 0.72)
-            cur_x = 92.0 + (60.0 - 92.0) * ease_out(k)
-            cur_y = 22.0 + (67.0 - 22.0) * ease_out(k)
-            if st + EPS >= 0.90:
+            fox.pose = 'sit_1' if 0.30 < st < 0.46 else 'sit_0'
+            k = smoothstep(st / 0.65)
+            cur_x = 92.0 + (60.0 - 92.0) * k
+            cur_y = 22.0 + (69.0 - 22.0) * k
+            if st + EPS >= 0.75:
+                stage, sf = 'tug', 0
+                fox.state = 'tug'
+                fox.pose = 'sit_2'
+        elif stage == 'tug':
+            k = smoothstep(st / 0.20)
+            cur_x = 60.0
+            cur_y = 69.0 - 2.5 * k
+            fox.sq = -0.14 * k
+            if st + EPS >= 0.20:
                 stage, sf = 'held', 0
-                fox.state = 'held'
-                fox.x = cur_x + 4
-                fox.y = cur_y - 1
-                fox.sq = -0.26
-                fox.pose = 'held_0'
+                fx.dust(fox.x, 81.0, 2)
+                fox.start_grab(cur_x, cur_y, pose='held_0', ground=81.0)
         elif stage == 'held':
-            lift_k = min(1.0, st / 0.60)
-            ease = ease_out(lift_k)
-            cur_x = 60.0 + (71.0 - 60.0) * ease
-            cur_y = 67.0 + (26.0 - 67.0) * ease
-            fox.x = cur_x + 4
-            fox.y = cur_y - 1
-            fox.sq = -0.26 * math.exp(-st * 5.0) * math.cos(st * 14.0)
-            fox.wig = math.sin(st * 4.8) * 0.8
-            fox.pose = 'held_0' if st < 0.80 else ('held_1' if st < 1.60 else 'held_2')
-            if st + EPS >= 2.30:
+            if st < 0.65:
+                k = smoothstep(st / 0.65)
+                cur_x = 60.0 + (45.0 - 60.0) * k
+                cur_y = 66.5 + (28.0 - 66.5) * k
+            elif st < 1.50:
+                k = smoothstep((st - 0.65) / 0.85)
+                cur_x = 45.0 + (75.0 - 45.0) * k
+                cur_y = 28.0 + (26.0 - 28.0) * k
+            elif st < 2.10:
+                cur_x, cur_y = 75.0, 26.0
+            else:
+                k = smoothstep((st - 2.10) / 0.25)
+                cur_x = 75.0 + (65.0 - 75.0) * k
+                cur_y = 26.0 + (32.0 - 26.0) * k
+            fox.step_held(cur_x, cur_y)
+            fox.pose = 'held_0' if st < 0.85 else ('held_1' if st < 1.65 else 'held_2')
+            if st + EPS >= 2.35:
                 stage, sf = 'fall', 0
-                fox.state = 'fall'
-                fox.y = cur_y + 12
-                fox.ground = 81.0
-                fox.vx = -5.5
-                fox.vy = 0.0
-                fox.sq = 0.0
-                fox.sqv = 0.0
-                fox.pose = 'walk_2'
+                pat_x0, pat_y0 = cur_x, cur_y
+                fox.release_throw(ground=81.0, extra_vx=-8.0, extra_vy=6.0)
         elif stage == 'fall':
+            k = ease_out(min(1.0, st / 0.25))
+            cur_x = pat_x0 - 4.0 * k
+            cur_y = pat_y0 + 3.0 * k
             fox.vy += GRAV * DT
             fox.x += fox.vx * DT
             fox.y += fox.vy * DT
@@ -363,16 +376,17 @@ def make_held_happy():
             if fox.y >= fox.ground:
                 fox.y = fox.ground
                 fox.lift = 0.0
-                if fox.vy > 48.0:
-                    fox.squish(min(7.5, fox.vy / 25.0))
-                    fx.dust(fox.x, fox.ground, 4)
-                    fox.vy = -fox.vy * 0.42
-                    fox.vx *= 0.65
+                if fox.vy > 45.0:
+                    fox.squish(min(9.5, fox.vy / 22.0))
+                    fx.dust(fox.x, fox.ground, 5)
+                    fox.vy = -fox.vy * 0.48
+                    fox.vx *= 0.72
                 else:
                     fox.vx = fox.vy = 0.0
                     fox.state = 'idle'
                     fox.pose = 'settle_0'
                     fox.squish(2.5)
+                    pat_x0, pat_y0 = cur_x, cur_y
                     stage, sf = 'shake', 0
         elif stage == 'shake':
             fox.pose = 'settle_0' if (sf // 2) % 2 == 0 else 'settle_1'
@@ -392,9 +406,9 @@ def make_held_happy():
             if st + EPS >= 1.15:
                 stage, sf = 'pat', 0
         elif stage == 'pat':
-            k = min(1.0, st / 0.48)
-            cur_x = 71.0 + (fox.x - 2 - 71.0) * ease_out(k)
-            cur_y = 26.0 + (fox.y - 22 - 26.0) * ease_out(k)
+            k = smoothstep(st / 0.48)
+            cur_x = pat_x0 + (fox.x - 2 - pat_x0) * k
+            cur_y = pat_y0 + (fox.y - 22 - pat_y0) * k
             if st + EPS >= 0.52:
                 pat_t = st - 0.52
                 cur_y += 2 if int(pat_t * 2.0) % 2 == 0 else 0
@@ -412,23 +426,23 @@ def make_held_happy():
             fox.pose = 'happy_0' if int(st * 1.7) % 2 == 0 else 'happy_1'
 
         cur = (cur_x, cur_y) if show_cur else None
-        frames.append(compose_frame(cv, fox, fx, shadow=(stage != 'held'), oy_frac=(0.25 if stage == 'held' else 1.0), cursor=cur))
+        frames.append(compose_frame(cv, fox, fx, shadow=True, oy_frac=(0.25 if stage == 'held' else 1.0), cursor=cur))
     save_gif(frames, 'fox_held_happy', stage)
 
 
-# 拎起四种神态反应，以及落地抖毛和理正围巾。
+# 拎起四种神态的惯性拖拽反应，以及落地抖毛和理正围巾。
 def make_held_reactions():
     bg = load('room_night_on_open_bright.png')
-    fox = Fox(64, 81, face=1, pose='sit_0')
+    fox = Fox(62, 81, face=1, pose='sit_0')
     fx, amb = Fx(9), Ambient(9)
     frames = []
     modes = ('hug', 'freeze', 'teary', 'doze')
-    durs = (1.40, 1.40, 1.50, 1.70)
+    durs = (1.50, 1.40, 1.55, 1.75)
     mi = 0
     stage, sf = 'wait', 0
-    cur_x, cur_y = 88.0, 22.0
+    cur_x, cur_y = 86.0, 22.0
     show_cur = True
-    for f in range(236):
+    for f in range(252):
         sec = f * DT
         sf += 1
         st = sf * DT
@@ -438,44 +452,70 @@ def make_held_reactions():
         fox.wig = 0.0
 
         if stage == 'wait':
-            fox.pose = 'sit_1' if 0.20 < st < 0.35 else 'sit_0'
-            k = min(1.0, st / 0.45)
-            cur_x = 88.0 + (60.0 - 88.0) * ease_out(k)
-            cur_y = 22.0 + (67.0 - 22.0) * ease_out(k)
+            fox.pose = 'sit_1' if 0.18 < st < 0.34 else 'sit_0'
+            k = smoothstep(st / 0.45)
+            cur_x = 86.0 + (58.0 - 86.0) * k
+            cur_y = 22.0 + (69.0 - 22.0) * k
             if st + EPS >= 0.55:
+                stage, sf = 'tug', 0
+                fox.state = 'tug'
+                fox.pose = 'sit_2'
+        elif stage == 'tug':
+            k = smoothstep(st / 0.20)
+            cur_x = 58.0
+            cur_y = 69.0 - 2.5 * k
+            fox.sq = -0.14 * k
+            if st + EPS >= 0.20:
                 stage, sf = 'held', 0
-                fox.state = 'held'
-                fox.x = cur_x + 4
-                fox.y = cur_y - 1
-                fox.sq = -0.22
+                fx.dust(fox.x, 81.0, 2)
+                fox.start_grab(cur_x, cur_y, pose='held_hug_0', ground=81.0)
         elif stage == 'held':
-            if mi == 0:
-                ease = ease_out(min(1.0, st / 0.50))
-                cur_x = 60.0 + (62.0 - 60.0) * ease
-                cur_y = 67.0 + (30.0 - 67.0) * ease
-                fox.sq = -0.22 * math.exp(-st * 4.5) * math.cos(st * 14.0)
-            else:
-                cur_x, cur_y = 62.0, 30.0
-                fox.sq = math.sin(st * 2.2) * 0.045 if modes[mi] == 'doze' and st > 0.70 else 0.0
-            fox.x = cur_x + 4
-            fox.y = cur_y - 1
-
             mkey = modes[mi]
             cfg = HELD_REACTIONS[mkey]
-            w_freq, w_amp = cfg['wig']
+            breath = 0.0
+            if mkey == 'hug':
+                if st < 0.60:
+                    k = smoothstep(st / 0.60)
+                    cur_x = 58.0 + (42.0 - 58.0) * k
+                    cur_y = 66.5 + (29.0 - 66.5) * k
+                elif st < 1.15:
+                    k = smoothstep((st - 0.60) / 0.55)
+                    cur_x = 42.0 + (48.0 - 42.0) * k
+                    cur_y = 29.0
+                else:
+                    k = smoothstep((st - 1.15) / 0.35)
+                    cur_x = 48.0 + (44.0 - 48.0) * k
+                    cur_y = 29.0
+            elif mkey == 'freeze':
+                cur_x, cur_y = 44.0, 29.0
+            elif mkey == 'teary':
+                k = smoothstep(st / 0.70)
+                cur_x = 44.0 + (47.0 - 44.0) * k
+                cur_y = 29.0 + (26.0 - 29.0) * k
+            else:
+                if st < 1.45:
+                    k = smoothstep(st / 0.55)
+                    cur_x = 47.0
+                    cur_y = 26.0 + (30.0 - 26.0) * k
+                    if st > 0.70:
+                        breath = math.sin(st * 2.2) * 0.045
+                else:
+                    k = smoothstep((st - 1.45) / 0.30)
+                    cur_x = 47.0 + (58.0 - 47.0) * k
+                    cur_y = 30.0 + (34.0 - 30.0) * k
+
+            fox.step_held(cur_x, cur_y, breath=breath)
             if mkey == 'freeze':
                 fox.pose = cfg['poses'][1] if sf >= 6 else cfg['poses'][0]
-                fox.wig = round(math.sin(st * w_freq)) * w_amp if 6 <= sf <= 14 else 0.0
+                fox.wig = round(math.sin(st * 34.0)) * 0.3 if 6 <= sf <= 14 else 0.0
             elif mkey == 'doze':
                 fox.pose = cfg['poses'][1] if sf >= 14 else cfg['poses'][0]
-                fox.wig = math.sin(st * w_freq) * w_amp if sf >= 14 else math.sin(st * 8.0) * max(0.0, 0.7 * (1.0 - sf / 14.0))
             else:
                 fox.pose = cfg['poses'][(sf // cfg['period']) % 2]
-                fox.wig = math.sin(st * w_freq) * w_amp
 
             if sf == 5 and cfg['glyph']:
                 getattr(fx, cfg['glyph'])(fox.x + 2, fox.y - 10)
-            if mkey == 'hug' and sf == 12:
+            if mkey == 'hug' and sf == 14:
                 fx.sweat(fox.x - 5, fox.y - 8)
             elif mkey == 'teary' and sf in (12, 24):
                 fx.tear(fox.x + 3, fox.y + 1)
@@ -488,27 +528,22 @@ def make_held_reactions():
                 if mi >= len(modes):
                     stage = 'fall'
                     show_cur = False
-                    fox.state = 'fall'
-                    fox.y = cur_y + 12
-                    fox.ground = 81.0
-                    fox.vx = 0.0
-                    fox.vy = 0.0
-                    fox.sq = 0.0
-                    fox.sqv = 0.0
-                    fox.pose = 'walk_2'
+                    fox.release_throw(ground=81.0, extra_vx=4.0, extra_vy=6.0)
         elif stage == 'fall':
             fox.vy += GRAV * DT
+            fox.x += fox.vx * DT
             fox.y += fox.vy * DT
             fox.lift = max(0.0, fox.ground - fox.y)
             if fox.y >= fox.ground:
                 fox.y = fox.ground
                 fox.lift = 0.0
-                if fox.vy > 48.0:
-                    fox.squish(min(7.5, fox.vy / 25.0))
-                    fx.dust(fox.x, fox.ground, 4)
-                    fox.vy = -fox.vy * 0.42
+                if fox.vy > 45.0:
+                    fox.squish(min(9.5, fox.vy / 22.0))
+                    fx.dust(fox.x, fox.ground, 5)
+                    fox.vy = -fox.vy * 0.48
+                    fox.vx *= 0.72
                 else:
-                    fox.vy = 0.0
+                    fox.vx = fox.vy = 0.0
                     fox.state = 'idle'
                     fox.pose = 'settle_0'
                     fox.squish(2.4)
@@ -538,7 +573,7 @@ def make_held_reactions():
             fox.pose = 'settle_3' if st < 1.00 else 'sit_0'
 
         cur = (cur_x, cur_y) if show_cur else None
-        frames.append(compose_frame(cv, fox, fx, shadow=(stage != 'held'), oy_frac=(0.25 if stage == 'held' else 1.0), cursor=cur))
+        frames.append(compose_frame(cv, fox, fx, shadow=True, oy_frac=(0.25 if stage == 'held' else 1.0), cursor=cur))
     save_gif(frames, 'fox_held_reactions', stage)
 
 
@@ -551,7 +586,7 @@ def make_swap_scarf():
     frames = []
     stage, sf = 'think', 0
     swapped = False
-    for f in range(268):
+    for f in range(280):
         sec = f * DT
         sf += 1
         st = sf * DT
@@ -572,7 +607,7 @@ def make_swap_scarf():
         elif stage == 'to_stump':
             if fox.step_hop_to(35, 81, 'hop'):
                 stage, sf = 'hop_in', 0
-                fox.start_jump(25, 80, dur=0.42, h=6.5, pose='walk_1')
+                fox.start_jump(23, 80, dur=0.42, h=6.5, pose='walk_1')
         elif stage == 'hop_in':
             if fox.step_jump(fx):
                 stage, sf = 'sniff_scarf', 0
@@ -625,7 +660,7 @@ def make_swap_scarf():
             if fox.step_jump(fx):
                 stage, sf = 'to_rug', 0
         elif stage == 'to_rug':
-            if fox.step_hop_to(52, 81, 'hop'):
+            if fox.step_hop_to(58, 81, 'hop'):
                 stage, sf = 'show_off', 0
                 fox.squish(2.4)
                 fx.heart(fox.x + 2, fox.y - 18)

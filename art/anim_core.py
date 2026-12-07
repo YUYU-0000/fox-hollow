@@ -1,4 +1,4 @@
-# 狐狸角色控制器，四倍画面合成和固定调色盘动图导出模块。
+# 狐狸角色控制器，惯性拎起物理，四倍画面合成和固定调色盘动图导出模块。
 from PIL import Image
 import math
 import os
@@ -36,13 +36,14 @@ CUR = (
 
 def draw_shadow(canvas, cx, gy, lift=0.0):
     px = canvas.load()
-    a = max(0.08, 0.28 - lift / 75.0)
+    a = max(0.06, 0.28 - lift / 80.0)
     k = 1.0 - a
     y = int(round(gy))
     if not (0 <= y < ROOM_H):
         return
-    x0 = int(round(cx)) - 5
-    for x in range(x0, x0 + 10):
+    half = max(3, int(round(5 - lift / 22.0)))
+    x0 = int(round(cx)) - half
+    for x in range(x0, x0 + half * 2):
         if 0 <= x < ROOM_W:
             r, g, b, al = px[x, y]
             px[x, y] = (int(r * k), int(g * k), int(b * k), al)
@@ -66,8 +67,22 @@ def draw_stump_scarf_1x(bg_1x, scarf_key, dx=0, dy=0, time='night', mush_bright=
     )
 
 
-# 狐狸四倍弹性缩放和毛边反光绘制。
-def draw_fox_4x(big_canvas, pose, ax, ay, flip=False, sx=1.0, sy=1.0,
+def paste_pivoted(big_canvas, im, ax_px, ay_px, oy_frac, angle=0.0):
+    dw, dh = im.size
+    px = int(round(dw * 0.5))
+    py = int(round(dh * oy_frac))
+    if abs(angle) < 0.8:
+        big_canvas.paste(im, (int(round(ax_px - px)), int(round(ay_px - py))), im)
+        return
+    rad = int(math.ceil(math.hypot(max(px, dw - px), max(py, dh - py)))) + 2
+    box = Image.new('RGBA', (rad * 2, rad * 2), (0, 0, 0, 0))
+    box.paste(im, (rad - px, rad - py), im)
+    rot = box.rotate(angle, resample=Image.NEAREST, expand=False)
+    big_canvas.paste(rot, (int(round(ax_px - rad)), int(round(ay_px - rad))), rot)
+
+
+# 狐狸四倍弹性缩放，摆动旋转和毛边反光绘制。
+def draw_fox_4x(big_canvas, pose, ax, ay, flip=False, sx=1.0, sy=1.0, angle=0.0,
                 time='night', mush_bright=True, tree_on=True, curt='open', oy_frac=1.0, scarf=None):
     warm, m, rim_k, rim_col = sample_fox_light(ax, ay, time, mush_bright, tree_on, curt)
     base_sp = recolor_fox_scarf(load(f'fox_{pose}.png'), scarf)
@@ -80,9 +95,7 @@ def draw_fox_4x(big_canvas, pose, ax, ay, flip=False, sx=1.0, sy=1.0,
     dh = max(4, int(round(bh * sy)))
     if dw != bw or dh != bh:
         sp = sp.resize((dw, dh), Image.NEAREST)
-    left = int(round(ax * SCALE - dw * 0.5))
-    top = int(round(ay * SCALE - dh * oy_frac))
-    big_canvas.paste(sp, (left, top), sp)
+    paste_pivoted(big_canvas, sp, ax * SCALE, ay * SCALE, oy_frac, angle=angle)
     if rim_k > 0.03:
         rm = load_up(f'fox_{pose}_rim.png')
         if flip:
@@ -92,7 +105,7 @@ def draw_fox_4x(big_canvas, pose, ax, ay, flip=False, sx=1.0, sy=1.0,
         col_im = Image.new('RGBA', rm.size, rim_col + (255,))
         a = rm.getchannel('A').point(lambda v: int(v * rim_k))
         col_im.putalpha(a)
-        big_canvas.paste(col_im, (left, top), col_im)
+        paste_pivoted(big_canvas, col_im, ax * SCALE, ay * SCALE, oy_frac, angle=angle)
 
 
 # 狐狸角色控制器。
@@ -108,6 +121,15 @@ class Fox:
         self.sqv = 0.0
         self.wig = 0.0
         self.lift = 0.0
+        self.ang = 0.0
+        self.ang_v = 0.0
+        self.lag_y = 0.0
+        self.lag_vy = 0.0
+        self.pin_x = 0.0
+        self.pin_y = 0.0
+        self.pin_vx = 0.0
+        self.pin_vy = 0.0
+        self.held_t = 0.0
         self.state = 'idle'
         self.t = 0.0
         self.hop_f = 0
@@ -120,7 +142,7 @@ class Fox:
         self.sqv += impulse
 
     def update_spring(self):
-        if self.state == 'held':
+        if self.state in ('held', 'tug'):
             return
         if self.state == 'sleep':
             self.sq = math.sin(self.t * 2.1) * 0.055
@@ -131,6 +153,61 @@ class Fox:
             self.sq = clamp(self.sq + self.sqv * DT, -0.28, 0.34)
             if abs(self.sq) < 0.003 and abs(self.sqv) < 0.04:
                 self.sq = self.sqv = 0.0
+
+    # 抓拎惯性，垂重弹簧和单摆晃动物理。
+    def start_grab(self, cur_x, cur_y, pose='held_0', ground=81.0):
+        self.state = 'held'
+        self.pose = pose
+        self.ground = float(ground)
+        self.pin_x = float(cur_x)
+        self.pin_y = float(cur_y)
+        self.pin_vx = 0.0
+        self.pin_vy = 0.0
+        self.ang = 0.0
+        self.ang_v = 0.0
+        self.lag_y = 1.2
+        self.lag_vy = 4.0
+        self.held_t = 0.0
+        self.sq = -0.18
+        self.sqv = 0.0
+        self.x = self.pin_x + 4.0
+        self.y = self.pin_y - 1.0 + self.lag_y
+
+    def step_held(self, cur_x, cur_y, breath=0.0):
+        self.held_t += DT
+        nvx = (cur_x - self.pin_x) / DT
+        nvy = (cur_y - self.pin_y) / DT
+        cax = clamp((nvx - self.pin_vx) / DT, -650.0, 650.0)
+        cay = clamp((nvy - self.pin_vy) / DT, -650.0, 650.0)
+        self.pin_x, self.pin_y = float(cur_x), float(cur_y)
+        self.pin_vx, self.pin_vy = nvx, nvy
+
+        self.lag_vy += (-135.0 * self.lag_y - 8.2 * self.lag_vy - cay * 0.016) * DT
+        self.lag_y = clamp(self.lag_y + self.lag_vy * DT, -2.2, 3.8)
+
+        self.ang_v += (-105.0 * self.ang - 4.8 * self.ang_v - cax * 0.13) * DT
+        self.ang = clamp(self.ang + self.ang_v * DT, -16.0, 16.0)
+
+        rebound = -0.18 * math.exp(-self.held_t * 5.0) * math.cos(self.held_t * 14.5)
+        self.sq = clamp(rebound - self.lag_y * 0.032 + breath, -0.22, 0.20)
+        self.x = self.pin_x + 4.0
+        self.y = self.pin_y - 1.0 + self.lag_y
+        self.lift = max(0.0, self.ground - (self.y + 13.0))
+
+    def release_throw(self, ground=81.0, vx_mul=0.55, vy_mul=0.45, extra_vx=0.0, extra_vy=0.0):
+        rad = math.radians(self.ang)
+        self.x = self.x + math.sin(rad) * 5.0
+        self.y = self.y + 12.5
+        self.ground = float(ground)
+        self.vx = clamp(self.pin_vx * vx_mul + self.ang_v * 0.16 + extra_vx, -120.0, 120.0)
+        self.vy = clamp(self.pin_vy * vy_mul + self.lag_vy * 0.5 + extra_vy, -120.0, 120.0)
+        self.ang = self.ang_v = 0.0
+        self.lag_y = self.lag_vy = 0.0
+        self.sq = self.sqv = 0.0
+        self.wig = 0.0
+        self.state = 'fall'
+        self.pose = 'walk_2'
+        self.lift = max(0.0, self.ground - self.y)
 
     def hop_index(self):
         return int((self.hop_f * DT + EPS) / self.gait['step'])
@@ -174,19 +251,26 @@ class Fox:
             return True
         return False
 
-    def start_jump(self, tx, ty, dur=0.46, h=9.5, pose='walk_1'):
+    def start_jump(self, tx, ty, dur=0.46, h=9.5, pose='walk_1', crouch=0.10):
         self.state = 'jump'
         self.t = 0.0
         self.lift = 0.0
-        self.sqv -= 2.5
+        self.sqv += 2.2
         if abs(tx - self.x) > 0.5:
             self.face = 1 if tx > self.x else -1
-        self.jump = (self.x, self.y, float(tx), float(ty), dur, h, pose)
+        self.jump = (self.x, self.y, float(tx), float(ty), dur, h, pose, crouch)
 
     def step_jump(self, fx):
-        fx0, fy0, tx, ty, dur, h, pose = self.jump
+        fx0, fy0, tx, ty, dur, h, pose, crouch = self.jump
         self.t += DT
-        k = min(1.0, (self.t + EPS) / dur)
+        if self.t + EPS < crouch:
+            self.pose = 'walk_0'
+            self.lift = 0.0
+            return False
+        air_t = self.t - crouch
+        if air_t <= DT + EPS:
+            self.sqv -= 4.2
+        k = min(1.0, (air_t + EPS) / dur)
         self.x = fx0 + (tx - fx0) * k
         self.y = fy0 + (ty - fy0) * k - math.sin(k * math.pi) * h
         self.ground = fy0 if k < 0.55 else ty
@@ -202,20 +286,21 @@ class Fox:
         return False
 
     def draw_shadow_1x(self, bg_1x, shadow=True):
-        if shadow and self.state != 'held':
-            draw_shadow(bg_1x, self.x, self.ground, self.lift)
+        if shadow:
+            sx = self.x + (math.sin(math.radians(self.ang)) * 5.0 if self.state == 'held' else 0.0)
+            draw_shadow(bg_1x, sx, self.ground, self.lift)
 
     def draw_body_4x(self, big_canvas, time='night', mush_bright=True, tree_on=True, curt='open', oy_frac=1.0):
         self.update_spring()
         if self.state == 'held':
             sx = (1.0 + self.sq * 0.78) * 0.95
-            sy = (1.0 - self.sq * 0.92) * 1.06
+            sy = (1.0 - self.sq * 0.92) * 1.05
         elif self.state == 'hop':
             hx_, hy_, _ = HOP[self.hop_frame()]
             sx = (1.0 + self.sq * 0.78) * hx_
             sy = (1.0 - self.sq * 0.92) * hy_
         elif self.state == 'fall':
-            st = min(0.18, abs(self.vy) / 1150.0)
+            st = min(0.22, abs(self.vy) / 1100.0)
             sx = 1.0 + self.sq * 0.78 - st * 0.5
             sy = 1.0 - self.sq * 0.92 + st
         else:
@@ -230,6 +315,7 @@ class Fox:
             flip=(self.face < 0),
             sx=sx,
             sy=sy,
+            angle=(self.ang if self.state == 'held' else 0.0),
             time=time,
             mush_bright=mush_bright,
             tree_on=tree_on,

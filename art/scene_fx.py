@@ -56,6 +56,11 @@ def ease_out(p):
     return 1.0 - (1.0 - clamp(p, 0.0, 1.0)) ** 3
 
 
+def smoothstep(p):
+    t = clamp(p, 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
+
+
 def blend_px(px, x, y, col, a=1.0):
     ix, iy = int(round(x)), int(round(y))
     a = clamp(a, 0.0, 1.0)
@@ -397,7 +402,7 @@ GIFT_REACTIONS = {
         {'pose': 'happy_0', 'dur': 1.45, 'sq': 1.8, 'glyph': 'heart', 'fx': ('flutter_teal',)},
     ),
     'ghost': (
-        {'pose': 'shock_0', 'dur': 0.45, 'sq': 2.6, 'glyph': 'exclaim_red', 'fx': ('sweat', 'fur')},
+        {'pose': 'shock_0', 'dur': 0.45, 'sq': 2.6, 'recoil': -3.5, 'hop': 2.8, 'glyph': 'exclaim_red', 'fx': ('sweat', 'fur')},
         {'pose': 'shock_1', 'dur': 1.15, 'sq': 1.0},
     ),
     'sparkles': (
@@ -457,11 +462,13 @@ class GiftReactor:
         self.sf += 1
         t = self.sf * DT
         fox.pose = cur['pose']
+        if 'recoil' in cur:
+            fox.x += cur['recoil'] * DT / cur['dur'] * fox.face
         if 'hop' in cur:
             k = min(1.0, t / cur['dur'])
             fox.state = 'binky'
             fox.lift = math.sin(k * math.pi) * cur['hop']
-            if k > 0.55:
+            if k > 0.55 and cur['pose'] == 'walk_1':
                 fox.pose = 'happy_1'
         else:
             if fox.state == 'binky':
