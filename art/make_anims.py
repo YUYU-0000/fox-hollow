@@ -156,7 +156,7 @@ def make_cocoa_globe():
         amb.step_and_draw(cv, fx, sec)
         if globe_t is not None:
             gl = load(f'globe_{int((sec - globe_t) * 2.6) % 3}.png')
-            cv.paste(gl, (31, 35), gl)
+            cv.paste(gl, room.GLOBE_POS, gl)
 
         if stage == 'sniff':
             fox.pose = 'sniff_0' if st < 0.60 else ('sniff_1' if st < 1.30 else 'sniff_2')
@@ -181,7 +181,7 @@ def make_cocoa_globe():
         elif stage == 'pause_stump':
             if st >= 0.65:
                 stage, st = 'jump_win', 0.0
-                fox.start_jump(23, 41, dur=0.46, h=9.0, pose='walk_1')
+                fox.start_jump(25, room.WIN_SILL_Y, dur=0.46, h=9.0, pose='walk_1')
         elif stage == 'jump_win':
             if fox.step_jump(fx):
                 stage, st = 'pause_win', 0.0

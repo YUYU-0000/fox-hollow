@@ -4,6 +4,7 @@ import math, os, random
 
 from palette import ASSETS_DIR, FOX_PAL, PREV_DIR, hx
 from props import FLOAT_PROPS, SELF_LIT_PROPS
+from room import curtain_open_w
 from scarf import SCARF_POS, SCARF_STYLES, recolor_fox_scarf
 
 W, H = 120, 90
@@ -169,7 +170,7 @@ def sample_light(cx, cy, time='night', mush_bright=True, tree_on=True, curt='ope
     warm_rim = min(0.42, max(0.0, 1.0 - dm / 34.0) * (0.42 if mush_bright else 0.16))
     tree_rim = min(0.32, max(0.0, 1.0 - dt / 32.0) * 0.32) if tree_on else 0.0
     dy = cy - 63
-    in_sun = time == 'day' and curt == 'open' and dy >= 0 and (8 + dy * 0.65 <= cx <= 38 + dy * 1.15)
+    in_sun = time == 'day' and curt == 'open' and dy >= 0 and (12 + dy * 0.65 <= cx <= 38 + dy * 1.15)
     sun_rim = 0.26 if in_sun else 0.0
     if max(warm_rim, tree_rim) >= sun_rim:
         rim_k, rim_col = max(warm_rim, tree_rim), (255, 206, 134)
@@ -428,8 +429,8 @@ class Ambient:
         self.rng = random.Random(seed)
         self.flakes = [
             {
-                'x': self.rng.uniform(8, 38),
-                'y': self.rng.uniform(10, 38),
+                'x': self.rng.uniform(13, 37),
+                'y': self.rng.uniform(10, 39),
                 'v': self.rng.uniform(2.8, 5.2),
                 'ph': self.rng.uniform(0, 6.28),
             }
@@ -462,22 +463,26 @@ class Ambient:
             for fl in self.flakes:
                 fl['y'] += fl['v'] * DT
                 fl['ph'] += DT * 1.4
-                if fl['y'] >= 36:
+                if fl['y'] >= 38:
                     fl['y'] = 10 - self.rng.uniform(0, 2)
-                    fl['x'] = self.rng.uniform(8, 38)
+                    fl['x'] = self.rng.uniform(13, 37)
                 x = int(round(fl['x'] + math.sin(fl['ph']) * 1.1))
                 y = int(round(fl['y']))
-                if 8 <= x < 38 and 10 <= y < 38 and x not in (22, 23) and y not in (23, 24):
-                    blend_px(canvas, x, y, (255, 255, 255), 0.80)
+                if 10 <= y < 40 and y not in (24, 25) and x not in (24, 25):
+                    cw = curtain_open_w(y)
+                    if 5 + cw <= x <= 44 - cw:
+                        blend_px(canvas, x, y, (255, 255, 255), 0.80)
             if star_t is not None and 0.0 <= sec - star_t < 0.7:
                 p = (sec - star_t) / 0.7
-                x0 = 20 - int(p * 10)
+                x0 = 23 - int(p * 10)
                 y0 = 11 + int(p * 7)
                 tail = ((255, 255, 255), (255, 244, 200), (232, 220, 168), (184, 176, 140))
                 for k, col in enumerate(tail):
                     x, y = x0 + k, y0 - k // 2
-                    if 8 <= x < 38 and 10 <= y < 23 and x not in (22, 23):
-                        blend_px(canvas, x, y, col, 0.88)
+                    if 10 <= y < 24 and x not in (24, 25):
+                        cw = curtain_open_w(y)
+                        if 5 + cw <= x <= 44 - cw:
+                            blend_px(canvas, x, y, col, 0.88)
 
 
 # 礼盒开关控制器，三拍侧翻盒盖，彩蛋贴近盒口探出。

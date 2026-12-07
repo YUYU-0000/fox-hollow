@@ -6,6 +6,9 @@ from scarf import DEFAULT_STUMP_SCARF, draw_stump_scarf
 
 W, H = 120, 90
 TIMES = ('day', 'dusk', 'night')
+WIN_GLASS = (10, 10, 40, 40)
+WIN_SILL_Y = 42
+GLOBE_POS = (31, 36)
 
 SKY_PAL = {
     'day':   ('#A6B8C8', '#DCE4EC', '#C8D2DC', '#AEB8C4', '#38524A', '#EAF0F4', '#E2E8EE', '#CBD4DE'),
@@ -62,11 +65,16 @@ def draw_shell(cv):
             cv.dot(x, y, c)
 
 
-# 画雪窗，窗外天空雪景和窗台上的松果雪球。
+# 计算拉开窗帘时该行的单侧宽度，用来让窗帘自然搭盖左右窗边。
+def curtain_open_w(y):
+    return 8 if y < 22 else max(4, 8 - (y - 22) // 6)
+
+
+# 画雪窗，窗外天空雪景和窗台上的松果雪球，位置与大小对齐小鱼乌鸦房间。
 def draw_window(cv, time):
-    fx0, fy0, fx1, fy1 = 6, 8, 40, 41
-    gx0, gy0, gx1, gy1 = 8, 10, 38, 39
-    mx = 23
+    fx0, fy0, fx1, fy1 = 8, 8, 42, 42
+    gx0, gy0, gx1, gy1 = WIN_GLASS
+    mx, my = 25, 24
     cv.rect(fx0, fy0, fx1, fy1, '#3A2416')
 
     sa, sb, mh1, mh2, pine_c, pine_snow, snow1, snow2 = SKY_PAL[time]
@@ -76,32 +84,32 @@ def draw_window(cv, time):
         cv.rect(gx0, y, gx1, y + 1, tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3)))
 
     if time == 'night':
-        for x, y in ((11, 12), (18, 16), (29, 13), (14, 19), (35, 20)):
+        for x, y in ((14, 13), (20, 17), (31, 13), (16, 20), (36, 21)):
             cv.dot(x, y, '#FFF4D0')
         for y in range(12, 18):
-            for x in range(30, 36):
-                if (x - 32.5) ** 2 + (y - 14.5) ** 2 <= 6:
+            for x in range(31, 37):
+                if (x - 33.5) ** 2 + (y - 14.5) ** 2 <= 6:
                     cv.dot(x, y, '#F6EABE')
-        cv.dot(33, 13, '#E2D29E')
+        cv.dot(34, 13, '#E2D29E')
     elif time == 'dusk':
-        for x, y in ((11, 12), (29, 13)):
+        for x, y in ((14, 13), (31, 13)):
             cv.dot(x, y, '#FFECC0')
         for y in range(19, 25):
-            for x in range(28, 34):
-                if (x - 30.5) ** 2 + (y - 21.5) ** 2 <= 6:
+            for x in range(30, 36):
+                if (x - 32.5) ** 2 + (y - 21.5) ** 2 <= 6:
                     cv.dot(x, y, '#FFD898')
     else:
         for y in range(12, 18):
-            for x in range(11, 17):
-                if (x - 13.5) ** 2 + (y - 14.5) ** 2 <= 6:
+            for x in range(14, 20):
+                if (x - 16.5) ** 2 + (y - 14.5) ** 2 <= 6:
                     cv.dot(x, y, '#FFF6CC')
 
     for x in range(gx0, gx1):
-        top = 28 - int(5 * max(0, 1 - abs(x - 14) / 7)) - int(3 * max(0, 1 - abs(x - 31) / 6))
+        top = 29 - int(5 * max(0, 1 - abs(x - 17) / 7)) - int(3 * max(0, 1 - abs(x - 33) / 6))
         for y in range(top, gy1):
             cv.dot(x, y, mh1 if y < top + 2 else mh2)
 
-    for tx, ty, n in ((12, 24, 4), (25, 27, 3), (34, 23, 5)):
+    for tx, ty, n in ((15, 25, 4), (27, 28, 3), (35, 24, 5)):
         for k in range(n):
             y0 = ty + k * 3
             for dy in range(4):
@@ -115,14 +123,14 @@ def draw_window(cv, time):
         cv.dot(tx, ty, pine_snow)
 
     for x in range(gx0, gx1):
-        top = 35 + (1 if (x // 5) % 2 else 0)
+        top = 36 + (1 if (x // 5) % 2 else 0)
         for y in range(top, gy1):
             cv.dot(x, y, snow1 if y == top else snow2)
-    for x, y in ((10, 15), (16, 23), (27, 18), (36, 27), (20, 31), (31, 33), (13, 30)):
+    for x, y in ((14, 16), (19, 23), (29, 18), (36, 27), (22, 32), (32, 34), (16, 31)):
         cv.dot(x, y, '#F4F6FF')
 
     cv.rect(mx - 1, gy0, mx + 1, gy1, '#5A3822')
-    cv.rect(gx0, 23, gx1, 25, '#5A3822')
+    cv.rect(gx0, my, gx1, my + 2, '#5A3822')
     cv.rect(fx0, fy0, fx1, fy0 + 2, '#6A4228')
     cv.rect(fx0, fy0, fx0 + 2, fy1, '#5E3A24')
     cv.rect(fx1 - 2, fy0, fx1, fy1, '#3A2416')
@@ -137,79 +145,76 @@ def draw_window(cv, time):
                     )
 
     # 窗台，松果红果和迷你水晶雪球。
-    cv.rect(4, 41, 42, 44, '#9E6C45')
-    cv.rect(4, 41, 42, 42, '#B47C50')
-    cv.rect(4, 43, 42, 44, '#5E3A22')
-    for x in range(9, 15):
-        cv.dot(x, 40, '#2E6A3E' if x % 2 else '#428452')
-    cv.dot(10, 39, '#C24246')
-    cv.dot(14, 39, '#C24246')
-    cv.rect(11, 39, 13, 41, '#7A4E2E')
-    cv.dot(11, 39, '#A8744A')
+    cv.rect(6, 42, 44, 45, '#9E6C45')
+    cv.rect(6, 42, 44, 43, '#B47C50')
+    cv.rect(6, 44, 44, 45, '#5E3A22')
+    for x in range(13, 19):
+        cv.dot(x, 41, '#2E6A3E' if x % 2 else '#428452')
+    cv.dot(14, 40, '#C24246')
+    cv.dot(18, 40, '#C24246')
+    cv.rect(15, 40, 17, 42, '#7A4E2E')
+    cv.dot(15, 40, '#A8744A')
 
-    cv.rect(31, 40, 36, 41, '#6E4226')
-    cv.rect(32, 39, 35, 40, '#8A5634')
+    cv.rect(31, 41, 36, 42, '#6E4226')
+    cv.rect(32, 40, 35, 41, '#8A5634')
     globe = (
-        (32, 35, '#9EC0DC'), (33, 35, '#B8D4EA'), (34, 35, '#9EC0DC'),
-        (31, 36, '#8CB0CE'), (32, 36, '#D8EAF6'), (33, 36, '#3A7C4C'), (34, 36, '#B8D4EA'), (35, 36, '#8CB0CE'),
-        (31, 37, '#8CB0CE'), (32, 37, '#3A7C4C'), (33, 37, '#4C925C'), (34, 37, '#3A7C4C'), (35, 37, '#8CB0CE'),
-        (31, 38, '#B8D4EA'), (32, 38, '#EAEFF5'), (33, 38, '#FFFFFF'), (34, 38, '#EAEFF5'), (35, 38, '#B8D4EA'),
+        (32, 36, '#9EC0DC'), (33, 36, '#B8D4EA'), (34, 36, '#9EC0DC'),
+        (31, 37, '#8CB0CE'), (32, 37, '#D8EAF6'), (33, 37, '#3A7C4C'), (34, 37, '#B8D4EA'), (35, 37, '#8CB0CE'),
+        (31, 38, '#8CB0CE'), (32, 38, '#3A7C4C'), (33, 38, '#4C925C'), (34, 38, '#3A7C4C'), (35, 38, '#8CB0CE'),
+        (31, 39, '#B8D4EA'), (32, 39, '#EAEFF5'), (33, 39, '#FFFFFF'), (34, 39, '#EAEFF5'), (35, 39, '#B8D4EA'),
     )
     for x, y, c in globe:
         cv.dot(x, y, c)
-    cv.dot(32, 36, '#FFFFFF')
+    cv.dot(32, 37, '#FFFFFF')
 
 
-# 画砖红针织窗帘和顶上的松枝横杆。
+# 画砖红针织窗帘和顶上的松枝横杆，宽度和搭边对齐小鱼乌鸦房间。
 def draw_curtains(cv, curt):
     knit = ('#B44E44', '#9E4038', '#C45E52', '#8A342E', '#AA483E')
     if curt == 'open':
         for side in (0, 1):
-            for y in range(7, 47):
-                w = 5 if y < 22 else max(3, 5 - (y - 22) // 6)
-                if y > 39:
-                    w = min(6, w + (y - 39) // 2)
+            for y in range(6, 46):
+                w = curtain_open_w(y)
                 for k in range(w):
-                    x = 2 + k if side == 0 else 44 - k
+                    x = (5 + k) if side == 0 else (44 - k)
                     c = knit[k % 5]
                     if (y + (x % 2)) % 2 == 0 and k % 5 != 3:
                         c = tuple(int(v * 0.95) for v in hx(c))
                     cv.dot(x, y, c)
-                if y == 46:
+                if y == 45:
                     for k in range(0, w, 2):
-                        x = 2 + k if side == 0 else 44 - k
-                        cv.dot(x, 47, '#E8C678')
-                        cv.dot(x, 48, '#B8903E')
-            tx = 4 if side == 0 else 42
-            cv.rect(tx - 1, 22, tx + 2, 24, '#E8C678')
-            cv.dot(tx, 24, '#D4A84E')
-            cv.dot(tx + (1 if side else -1), 25, '#F4E4C8')
+                        x = (5 + k) if side == 0 else (44 - k)
+                        cv.dot(x, 46, '#E8C678')
+                        cv.dot(x, 47, '#B8903E')
+            tx = 12 if side == 0 else 37
+            cv.rect(tx - 1, 24, tx + 1, 26, '#E8C678')
+            cv.dot(tx, 26, '#D4A84E')
     else:
-        for y in range(7, 47):
-            for x in range(2, 45):
-                if x == 23:
+        for y in range(6, 46):
+            for x in range(5, 45):
+                if x == 25:
                     cv.dot(x, y, '#66241E')
                 else:
-                    k = (x - 2) % 5
+                    k = (x - 5) % 5
                     c = knit[k]
                     if (y + (x % 2)) % 2 == 0 and k != 3:
                         c = tuple(int(v * 0.95) for v in hx(c))
                     cv.dot(x, y, c)
-            if y == 46:
-                for x in range(2, 45, 2):
-                    if x != 23:
-                        cv.dot(x, 47, '#E8C678')
-                        cv.dot(x, 48, '#B8903E')
+            if y == 45:
+                for x in range(5, 45, 2):
+                    if x != 25:
+                        cv.dot(x, 46, '#E8C678')
+                        cv.dot(x, 47, '#B8903E')
 
-    cv.rect(1, 5, 46, 7, '#5A3822')
-    cv.rect(1, 5, 46, 6, '#7A4E32')
-    for x in range(0, 47):
-        for y in ((4, 5, 6) if x % 3 else (5,)):
+    cv.rect(3, 4, 47, 6, '#5A3822')
+    cv.rect(3, 4, 47, 5, '#7A4E32')
+    for x in range(3, 47):
+        for y in ((3, 4, 5) if x % 3 else (4,)):
             cv.dot(x, y, '#46643A' if (x + y) % 2 else '#5E7E4C')
         if x % 6 == 3:
-            cv.dot(x, 7, '#F4E6CE')
+            cv.dot(x, 6, '#F4E6CE')
         if x % 5 == 1:
-            cv.dot(x, 7, '#FFE6A4')
+            cv.dot(x, 6, '#FFE6A4')
 
 
 # 画中间的矮柜，姜饼屋，热可可和饼干。
@@ -573,9 +578,11 @@ def apply_lighting(cv, time, tree_on, curt, mush_bright):
     base = cv.img.copy().load()
     for y in range(H):
         for x in range(W):
-            # 窗帘拉开时保留窗外玻璃本色，不被室内暖光染黄。
-            if curt == 'open' and 8 <= x < 38 and 10 <= y < 39 and x not in (22, 23) and y not in (23, 24):
-                continue
+            # 窗帘拉开时只保留露出玻璃的本色，不被室内暖光染黄。
+            if curt == 'open' and 10 <= x < 40 and 10 <= y < 40 and x not in (24, 25) and y not in (24, 25):
+                cw = curtain_open_w(y)
+                if 5 + cw <= x <= 44 - cw:
+                    continue
             r, g, b = base[x, y]
             d1 = ((x - 37) ** 2 + ((y - 77) * 1.15) ** 2) ** 0.5
             d2 = ((x - 10) ** 2 + ((y - 78) * 1.15) ** 2) ** 0.5
@@ -611,7 +618,7 @@ def apply_lighting(cv, time, tree_on, curt, mush_bright):
         for y in range(63, H):
             t = y - 63
             for x in range(W):
-                if 8 + t * 0.65 <= x <= 38 + t * 1.15:
+                if 12 + t * 0.65 <= x <= 38 + t * 1.15:
                     r, g, b = cv.px[x, y]
                     cv.px[x, y] = (min(255, int(r * 1.08 + 6)), min(255, int(g * 1.09 + 7)), min(255, int(b * 1.12 + 9)))
 
