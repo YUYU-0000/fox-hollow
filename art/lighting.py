@@ -21,15 +21,6 @@ GROUND_SHADOWS = (
     (7, 81, 44, 83, 0.72),
 )
 
-SUNBEAM_Y0 = 63
-
-
-def in_sunbeam(x, y):
-    if y < SUNBEAM_Y0:
-        return False
-    t = y - SUNBEAM_Y0
-    return 12 + t * 0.65 <= x <= 38 + t * 1.15
-
 
 def ambient_state(time, tree_on, curt, mush_bright):
     amb_open = AMB_LIT[time] if (mush_bright or tree_on) else AMB_DIM[time]
@@ -81,11 +72,6 @@ def light_pixel(r, g, b, x, y, time, tree_on, curt, mush_bright, amb, amb_open, 
     m1 = amb[1] + max(0.0, 1.0 - amb_open[1]) * lift
     m2 = amb[2] + max(0.0, 1.0 - amb_open[2]) * lift
     nr, ng, nb = min(255, int(r * m0)), min(255, int(g * m1)), min(255, int(b * m2))
-
-    if time == 'day' and curt == 'open' and in_sunbeam(x, y):
-        nr = min(255, int(nr * 1.08 + 6))
-        ng = min(255, int(ng * 1.09 + 7))
-        nb = min(255, int(nb * 1.12 + 9))
     return nr, ng, nb
 
 
@@ -135,15 +121,11 @@ def sample_fox_light(cx, cy, time='night', mush_bright=True, tree_on=True, curt=
 
     warm_rim = min(0.42, max(0.0, 1.0 - dm / 34.0) * (0.16 + 0.26 * ml))
     tree_rim = min(0.32, max(0.0, 1.0 - dt / 32.0) * 0.32) if tree_on else 0.0
-    sun_rim = 0.26 if (time == 'day' and curt == 'open' and in_sunbeam(cx, cy)) else 0.0
-    if max(warm_rim, tree_rim) >= sun_rim:
-        rim_k, rim_col = max(warm_rim, tree_rim), (255, 206, 134)
-    else:
-        rim_k, rim_col = sun_rim, (255, 224, 170)
+    rim_k, rim_col = max(warm_rim, tree_rim), (255, 206, 134)
     return warm, m, rim_k, rim_col
 
 
-# 角色贴图柔和着色。
+# 角色贴图着色。
 def tint_sprite(im, warm, m, strength=0.38):
     w = warm * 0.42 * strength
     mr = 1.0 + (m[0] - 1.0) * strength

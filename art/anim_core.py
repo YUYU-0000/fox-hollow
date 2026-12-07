@@ -6,7 +6,7 @@ import os
 from lighting import draw_lit_overlay_1x, sample_fox_light, tint_sprite
 from palette import FOX_PAL, PREV_DIR, ROOM_H, ROOM_W, hx
 from scarf import SCARF_POS, SCARF_STYLES, recolor_fox_scarf
-from scene_fx import DT, EPS, FPS, GLYPHS, SCALE, clamp, load, load_up
+from scene_fx import DT, EPS, FPS, GLYPHS, SCALE, clamp, load
 
 # 蹦走挤压和步态表。
 HOP = (
@@ -96,31 +96,153 @@ def paste_pivoted(big_canvas, im, ax_px, ay_px, oy_frac, angle=0.0):
     big_canvas.paste(rot, (int(round(ax_px - rad)), int(round(ay_px - rad))), rot)
 
 
+OUT_RGB = hx(FOX_PAL['O'])
+EYE_RGB = hx(FOX_PAL['E'])
+WHITE_RGB = hx(FOX_PAL['W'])
+FUR_RGBS = (hx(FOX_PAL['F']), hx(FOX_PAL['f']))
+
+
+# 身体区域行列采样表。
+def _smart_indices(n, target, prot, pri_lo, pri_hi, body_lo, body_hi):
+    if target == n:
+        return list(range(n))
+    pri = [i for i in range(n) if i not in prot and pri_lo <= i <= pri_hi]
+    sec = [i for i in range(n) if i not in prot and not (pri_lo <= i <= pri_hi) and body_lo <= i <= body_hi]
+    rest = [i for i in range(n) if i not in prot and not (body_lo <= i <= body_hi)]
+    pool = pri or sec or rest
+    if not pool:
+        return [min(n - 1, int((i + 0.5) * n / target)) for i in range(target)]
+    if target > n:
+        add = target - n
+        picks = [pool[int((k + 0.5) * len(pool) / add)] for k in range(add)]
+        out = []
+        for i in range(n):
+            out.append(i)
+            for _ in range(picks.count(i)):
+                out.append(i)
+        return out
+    rem = n - target
+    drop = set()
+    for arr in (pri, sec, rest):
+        need = rem - len(drop)
+        if need <= 0 or not arr:
+            continue
+        if len(arr) <= need:
+            drop.update(arr)
+            continue
+        for k in range(need):
+            j = int((k + 0.5) * len(arr) / need)
+            while arr[j] in drop:
+                j = (j + 1) % len(arr)
+            drop.add(arr[j])
+    return [i for i in range(n) if i not in drop]
+
+
+# 单像素缩放并重描外边和毛边。
+def scale_reoutline_1x(im, dw, dh):
+    w, h = im.size
+    ip = im.load()
+    core = im.copy()
+    cp = core.load()
+    max_orig_y = -1
+    for y in range(h):
+        for x in range(w):
+            if ip[x, y][3] > 0 and y > max_orig_y:
+                max_orig_y = y
+
+    def non_core(x, y):
+        if x < 0 or y < 0 or x >= w or y >= h:
+            return True
+        r, g, b, a = ip[x, y]
+        return a == 0 or (r, g, b) == OUT_RGB
+
+    eye_xs, eye_ys = set(), set()
+    bx0, bx1, by0, by1 = w, -1, h, -1
+    for y in range(h):
+        for x in range(w):
+            r, g, b, a = ip[x, y]
+            if a and (r, g, b) == OUT_RGB and any(non_core(x + dx, y + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                cp[x, y] = (0, 0, 0, 0)
+                continue
+            if cp[x, y][3] == 0:
+                continue
+            bx0, bx1 = min(bx0, x), max(bx1, x)
+            by0, by1 = min(by0, y), max(by1, y)
+            if (r, g, b) == EYE_RGB:
+                eye_xs.add(x)
+                eye_ys.add(y)
+
+    for ex in list(eye_xs):
+        if ex > 0 and any(cp[ex - 1, ey][:3] == WHITE_RGB and cp[ex - 1, ey][3] > 0 for ey in eye_ys):
+            eye_xs.add(ex - 1)
+    ear_ys = {by0, min(h - 1, by0 + 1)} if by0 <= by1 else set()
+    if bx0 > bx1:
+        bx0, bx1 = 3, w - 4
+    if by0 > by1:
+        by0, by1 = 3, h - 2
+
+    xmap = _smart_indices(w, dw, eye_xs, bx0 + 1, max(bx0 + 1, bx1 - 2), bx0, bx1)
+    ymap = _smart_indices(h, dh, ear_ys | eye_ys, max(by0 + 2, by1 - 5), max(by0 + 2, by1 - 1), by0, by1)
+    bw, bh = len(xmap) + 2, len(ymap) + 2
+    cv = Image.new('RGBA', (bw, bh), (0, 0, 0, 0))
+    sp = cv.load()
+    for dy, sy in enumerate(ymap):
+        for dx, sx in enumerate(xmap):
+            if cp[sx, sy][3] > 0:
+                sp[dx + 1, dy + 1] = cp[sx, sy]
+
+    def solid(x, y):
+        return 0 <= x < bw and 0 <= y < bh and sp[x, y][3] > 0
+
+    out = cv.copy()
+    op = out.load()
+    rim = Image.new('RGBA', (bw, bh), (0, 0, 0, 0))
+    rp = rim.load()
+    max_out_y = -1
+    for y in range(bh):
+        for x in range(bw):
+            r, g, b, a = sp[x, y]
+            if a == 0:
+                if any(solid(x + dx, y + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                    op[x, y] = OUT_RGB + (255,)
+            elif (r, g, b) in FUR_RGBS:
+                if not solid(x, y - 1) or (not solid(x - 1, y) and not solid(x - 1, y - 1)):
+                    rp[x, y] = (255, 255, 255, 255)
+            if op[x, y][3] > 0 and y > max_out_y:
+                max_out_y = y
+    orig_pad = (h - 1 - max_orig_y) if max_orig_y >= 0 else 0
+    foot_y = (max_out_y + 1 + orig_pad) if max_out_y >= 0 else bh - 1
+    return out, rim, foot_y
+
+
 # 狐狸四倍弹性缩放，摆动旋转和毛边反光绘制。
 def draw_fox_4x(big_canvas, pose, ax, ay, flip=False, sx=1.0, sy=1.0, angle=0.0,
                 time='night', mush_bright=True, tree_on=True, curt='open', oy_frac=1.0, scarf=None):
     warm, m, rim_k, rim_col = sample_fox_light(ax, ay, time, mush_bright, tree_on, curt)
     base_sp = recolor_fox_scarf(load(f'fox_{pose}.png'), scarf)
-    sp = tint_sprite(base_sp, warm, m)
+    w, h = base_sp.size
+    dw = max(w - 2, int(round(w * sx)))
+    dh = max(h - 3, int(round(h * sy)))
+    resized = dw != w or dh != h
+    if resized:
+        re_sp, rm_1x, foot_y = scale_reoutline_1x(base_sp, dw, dh)
+        sp = tint_sprite(re_sp, warm, m)
+        piv_y = (foot_y / sp.height) if oy_frac >= 0.99 else oy_frac
+    else:
+        sp = tint_sprite(base_sp, warm, m)
+        rm_1x = load(f'fox_{pose}_rim.png')
+        piv_y = oy_frac
     if flip:
         sp = sp.transpose(Image.FLIP_LEFT_RIGHT)
+        rm_1x = rm_1x.transpose(Image.FLIP_LEFT_RIGHT)
     sp = sp.resize((sp.width * SCALE, sp.height * SCALE), Image.NEAREST)
-    bw, bh = sp.width, sp.height
-    dw = max(4, int(round(bw * sx)))
-    dh = max(4, int(round(bh * sy)))
-    if dw != bw or dh != bh:
-        sp = sp.resize((dw, dh), Image.NEAREST)
-    paste_pivoted(big_canvas, sp, ax * SCALE, ay * SCALE, oy_frac, angle=angle)
+    paste_pivoted(big_canvas, sp, ax * SCALE, ay * SCALE, piv_y, angle=angle)
     if rim_k > 0.03:
-        rm = load_up(f'fox_{pose}_rim.png')
-        if flip:
-            rm = rm.transpose(Image.FLIP_LEFT_RIGHT)
-        if dw != bw or dh != bh:
-            rm = rm.resize((dw, dh), Image.NEAREST)
+        rm = rm_1x.resize((rm_1x.width * SCALE, rm_1x.height * SCALE), Image.NEAREST)
         col_im = Image.new('RGBA', rm.size, rim_col + (255,))
         a = rm.getchannel('A').point(lambda v: int(v * rim_k))
         col_im.putalpha(a)
-        paste_pivoted(big_canvas, col_im, ax * SCALE, ay * SCALE, oy_frac, angle=angle)
+        paste_pivoted(big_canvas, col_im, ax * SCALE, ay * SCALE, piv_y, angle=angle)
 
 
 # 狐狸角色控制器。

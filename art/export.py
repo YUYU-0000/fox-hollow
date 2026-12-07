@@ -3,12 +3,15 @@ from PIL import Image, ImageDraw
 import os
 
 from palette import ART_DIR, ASSETS_DIR, PREV_DIR, grid_to_image, load_font, rim_image
+import book
+import camera
 import food
 import fox_poses
 import props
 import room
 import room_fx
 import scarf
+import sky
 
 
 # 房间底图和状态总览导出。
@@ -243,12 +246,30 @@ def export_food():
     sheet.save(os.path.join(PREV_DIR, 'food.png'))
 
 
+# 笔记本与照相机导出。
+def export_book():
+    os.makedirs(ASSETS_DIR, exist_ok=True)
+    for k in book.BOOK_SPRITES:
+        book.get_book(k).save(os.path.join(ASSETS_DIR, f'{k}.png'))
+    for k in camera.CAMERA_SPRITES:
+        camera.get_camera(k).save(os.path.join(ASSETS_DIR, f'{k}.png'))
+
+
+# 窗外 24 小时天空图层导出。
+def export_sky():
+    os.makedirs(ASSETS_DIR, exist_ok=True)
+    for k, fn in sky.SKY_SPRITES.items():
+        fn().save(os.path.join(ASSETS_DIR, f'{k}.png'))
+
+
 def export_all():
     export_room()
     export_fox_and_props()
     export_fx()
     export_scarves()
     export_food()
+    export_book()
+    export_sky()
 
 
 if __name__ == '__main__':

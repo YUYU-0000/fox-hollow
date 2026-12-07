@@ -1,0 +1,14 @@
+{
+  "name": "fox-hollow",
+  "productName": "Fox Hollow",
+  "version": "0.1.0",
+  "description": "小狐狸的圣诞木屋桌宠",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^39.0.0"
+  }
+}

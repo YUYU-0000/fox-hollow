@@ -747,6 +747,46 @@ EAT_2 = [
 ]
 
 
+# 握笔写笔记动作。
+WRITE_0 = [
+    "................",
+    "................",
+    "................",
+    "........F.F.....",
+    "........FFFF....",
+    ".......FFFFFF...",
+    ".......FFFFFFF..",
+    ".......FPWWWWE..",
+    "........WWWW....",
+    ".......BBBB.P...",
+    ".....FBBBBW.k...",
+    "....FFbBBFWWK...",
+    "...FFFfFbBFFE...",
+    "...FFFFFFFFF....",
+    "....FFFFFFF.....",
+    "................",
+]
+
+WRITE_1 = [
+    "................",
+    "................",
+    "................",
+    "................",
+    "........F.F.....",
+    "........FFFF....",
+    ".......FFFFFF...",
+    ".......FFFFFFF..",
+    ".......FPWWWWE..",
+    ".......BWWWW....",
+    ".....FBBBBW.P...",
+    "....FFbBBFWWk...",
+    "...FFFfFbBFFKE..",
+    "...FFFFFFFFF....",
+    "....FFFFFFF.....",
+    "................",
+]
+
+
 # 理毛动作。
 GROOM_0 = [
     "................",
@@ -975,6 +1015,9 @@ POSES = {
     'sip_0':     lambda: draw_grid(CHEW_0, (11, 6), 'shut', blush='H'),
     'sip_1':     lambda: draw_grid(SIT_BASE, (11, 5), 'happy', blush='H'),
 
+    'write_0':   lambda: draw_grid(WRITE_0, (10, 5), 'vdot', blush='C'),
+    'write_1':   lambda: draw_grid(WRITE_1, (10, 6), 'vdot', blush='H'),
+
     'groom_0':   lambda: draw_grid(GROOM_0, (11, 5), 'shut', blush='P'),
     'groom_1':   lambda: draw_grid(GROOM_1, (10, 5), 'happy', blush='H'),
 
@@ -1026,6 +1069,7 @@ GROUPS = [
     ('chew',        '吃饼干',   [('chew_0', '轻嚼'), ('chew_1', '满足')]),
     ('eat',         '捧曲奇',   [('eat_0', '捧整块'), ('eat_1', '咔嚓咬'), ('eat_2', '嚼半块')]),
     ('sip',         '喝可可',   [('sip_0', '轻啜'), ('sip_1', '暖眯')]),
+    ('write',       '写笔记',   [('write_0', '提笔'), ('write_1', '落笔')]),
     ('groom',       '理毛',     [('groom_0', '贴尾'), ('groom_1', '蹭尾')]),
     ('happy',       '开心',     [('happy_0', '摇尾'), ('happy_1', '小跳')]),
     ('shock',       '惊吓',     [('shock_0', '吓跳'), ('shock_1', '冷汗')]),

@@ -1,0 +1,226 @@
+// 小物件物理底座，含跟手弹簧，重力，多台面落点和把手。
+(() => {
+  const { clamp } = Nest;
+  const B = () => Nest.room.BOUNDS;
+
+  function create(id, w, h, x, y, extra = {}) {
+    return Object.assign({
+      id, w, h, x, y, vx: 0, vy: 0, state: 'rest', hop: 0, thudded: false,
+      ox: 0, ovx: 0, oy: 0, ovy: 0, ax: null, ay: null, avx: 0, avy: 0,
+      bottom() { return this.y + this.h; },
+      center() { return { x: this.x + this.w / 2, y: this.y + this.h / 2 }; },
+    }, extra);
+  }
+
+  function still(it) {
+    it.ox = it.ovx = it.oy = it.ovy = 0;
+    it.ax = null;
+  }
+
+  function follow(it, x, y, dt) {
+    if (it.ax === null || dt <= 0) { it.ax = x; it.ay = y; it.avx = it.avy = 0; }
+    const vx = (x - it.ax) / Math.max(dt, 1e-3), vy = (y - it.ay) / Math.max(dt, 1e-3);
+    const fx = -(vx - it.avx) * 0.62, fy = -(vy - it.avy) * 0.62;
+    it.ax = x; it.ay = y; it.avx = vx; it.avy = vy;
+    it.ovx += (-140 * it.ox - 9 * it.ovx + fx) * dt;
+    it.ox = clamp(it.ox + it.ovx * dt, -2, 2);
+    it.ovy += (-140 * it.oy - 9 * it.ovy + fy) * dt;
+    it.oy = clamp(it.oy + it.ovy * dt, -1.8, 2.2);
+    it.x = x - it.w / 2;
+    it.y = y - it.h / 2;
+  }
+
+  function relax(it, dt) {
+    if (!it.oy && !it.ovy) return;
+    it.ovy += (-120 * it.oy - 14 * it.ovy) * dt;
+    it.oy = clamp(it.oy + it.ovy * dt, -0.3, 1.4);
+    if (Math.abs(it.oy) < 0.03 && Math.abs(it.ovy) < 0.2) it.oy = it.ovy = 0;
+  }
+
+  function onRugX(cx) {
+    const r = B().rug;
+    return cx >= r.x0 && cx <= r.x1;
+  }
+
+  function onCabinetX(cx) {
+    const c = B().cabinet;
+    return cx >= c.x0 && cx <= c.x1;
+  }
+
+  function floorMinAt(cx) {
+    const b = B();
+    return cx < b.stumpX ? b.floorStump : b.floorMin;
+  }
+
+  function floorAt(cx, bottomY) {
+    const b = B();
+    const min = floorMinAt(cx);
+    if (bottomY < min) return cx < b.stumpX ? b.floorStump : b.floorDef;
+    return Math.min(b.floorMax, Math.round(bottomY));
+  }
+
+  function surfaces() {
+    const b = B();
+    return [b.shelf, b.winSill, b.cabinet, b.stumpTop];
+  }
+
+  function catchSurface(it, beforeBottom) {
+    if (it.vy <= 0) return null;
+    const cx = it.x + it.w / 2;
+    for (const s of surfaces()) {
+      if (cx >= s.x0 && cx <= s.x1 && beforeBottom <= s.top + 3.5 && it.bottom() >= s.top) return s.top;
+    }
+    return null;
+  }
+
+  function surfaceYAt(cx, bottomY) {
+    for (const s of surfaces()) {
+      if (cx >= s.x0 && cx <= s.x1 && Math.abs(bottomY - s.top) <= 1.5) return s.top;
+    }
+    return null;
+  }
+
+  function clampSaved(it) {
+    const b = B();
+    it.x = clamp(it.x, b.wallL, b.wallR - it.w);
+    const cx = it.x + it.w / 2;
+    const elevated = surfaceYAt(cx, it.bottom());
+    if (elevated != null) { it.y = elevated - it.h; return; }
+    const minB = floorMinAt(cx);
+    if (it.bottom() < minB) it.y = minB - it.h;
+    if (it.bottom() > b.floorMax) it.y = b.floorMax - it.h;
+  }
+
+  function drop(it, vx, vy) {
+    const b = B();
+    it.x += it.ox;
+    it.y += it.oy;
+    still(it);
+    it.state = 'fall';
+    it.thudded = false;
+    it.vx = clamp(vx * 0.55, -90, 90);
+    it.vy = clamp(vy * 0.45, -100, 100);
+    return clamp(Math.round(it.bottom()), b.floorDef, b.floorMax);
+  }
+
+  function bounceWalls(it, wallBounce) {
+    const b = B();
+    if (it.x < b.wallL || it.x + it.w > b.wallR) {
+      it.x = clamp(it.x, b.wallL, b.wallR - it.w);
+      it.vx = -it.vx * wallBounce;
+    }
+    if (it.y < b.ceil && it.vy < 0) {
+      it.y = b.ceil;
+      it.vy = -it.vy * wallBounce;
+    }
+  }
+
+  const layerY = (it) => (it.state === 'held' ? 999 : it.state === 'fall' ? 998 : it.bottom());
+
+  function handle(it, hooks = {}) {
+    const valid = () => it.state !== 'held' && (!hooks.canHit || hooks.canHit());
+    return {
+      item: it,
+      valid,
+      hit(px, py) {
+        if (!valid()) return false;
+        const c = it.center(), hw = Math.max(it.w, 7) / 2, hh = Math.max(it.h, 7) / 2;
+        return Math.abs(px - c.x) <= hw && Math.abs(py - c.y) <= hh;
+      },
+      center: () => it.center(),
+      pickUp() {
+        it.state = 'held';
+        it.hop = 0;
+        still(it);
+        it.ax = Nest.hand.x;
+        it.ay = Nest.hand.y;
+        if (hooks.onPickUp) hooks.onPickUp();
+      },
+      throwAt(x, y, vx, vy) {
+        it.x = x - it.w / 2;
+        it.y = y - it.h / 2;
+        if (hooks.onThrow) hooks.onThrow(vx, vy);
+      },
+      poke() { if (hooks.onPoke) hooks.onPoke(); },
+    };
+  }
+
+  function drawShadow(ctx, cx, w, gy, lift = 0, baseAlpha = 0.24) {
+    const a = Math.max(0.05, baseAlpha - lift / 55);
+    const half = Math.max(1, Math.round(w * 0.5 - lift / 30));
+    ctx.fillStyle = `rgba(0,0,0,${a})`;
+    ctx.fillRect(Math.round(cx) - half, Math.round(gy), half * 2, 1);
+  }
+
+  function drawSprite(ctx, im, it) {
+    Nest.light.draw(ctx, im, Math.round(it.x + it.ox), Math.round(it.y + it.oy - (it.hop > 0.04 ? 1 : 0)));
+  }
+
+  // 更新小物件下落，台面承接，地板弹跳与落位。
+  function stepBody(it, dt, opts = {}) {
+    const { grav = 300, wallBounce = 0.24, floorBounce = 0.15, hitMin = 105, vxKeep = 0.32, onSettle } = opts;
+    if (it.hop > 0) it.hop = Math.max(0, it.hop - dt);
+    if (it.state === 'held') { follow(it, Nest.hand.x, Nest.hand.y, dt); return; }
+    relax(it, dt);
+    if (it.state !== 'fall') return;
+
+    const b = B();
+    const before = it.bottom();
+    it.vy += grav * dt;
+    it.x += it.vx * dt;
+    it.y += it.vy * dt;
+    bounceWalls(it, wallBounce);
+
+    const settle = (surfaceY, onRug, hitVy) => {
+      it.y = surfaceY - it.h;
+      it.vx = 0;
+      it.vy = 0;
+      it.state = 'rest';
+      if (!it.thudded) {
+        it.thudded = true;
+        Nest.emit('thud', it.x + it.w / 2);
+      }
+      if (onRug) {
+        it.hop = 0;
+        it.oy = clamp(hitVy * 0.008, 0.70, 1.20);
+        it.ovy = 0;
+      } else {
+        it.hop = 0.08;
+      }
+      Nest.fx.dust(it.x + it.w / 2, it.bottom(), 2);
+      if (onSettle) onSettle();
+    };
+
+    const surf = catchSurface(it, before);
+    if (surf != null) { settle(surf, false, it.vy); return; }
+
+    const cx = it.x + it.w / 2;
+    const onRug = onRugX(cx);
+    const floorY = onRug ? b.rug.y : Math.max(it.floorY || b.floorDef, floorMinAt(cx));
+    if (it.vy > 0 && it.bottom() >= floorY) {
+      const hitVy = it.vy;
+      it.y = floorY - it.h;
+      if (!onRug && hitVy > hitMin) {
+        it.vy = -hitVy * floorBounce;
+        it.vx *= vxKeep;
+        Nest.fx.dust(cx, floorY, 2);
+        return;
+      }
+      settle(floorY, onRug, hitVy);
+    }
+  }
+
+  // 绘制物件地面或台面投影。
+  function drawGroundedShadow(ctx, it, width, onFloor) {
+    const cx = it.x + it.w / 2;
+    const elev = surfaceYAt(cx, it.bottom());
+    const gy = onFloor ? it.bottom() : (elev ?? B().floorDef);
+    drawShadow(ctx, cx, width, gy, Math.max(0, gy - it.bottom()), elev != null ? 0.20 : 0.26);
+  }
+
+  Nest.prop = {
+    create, still, follow, relax, onRugX, onCabinetX, surfaces, catchSurface, surfaceYAt,
+    floorMinAt, floorAt, clampSaved, drop, bounceWalls, layerY, handle, drawShadow,
+    drawSprite, stepBody, drawGroundedShadow,
+  };
+})();
