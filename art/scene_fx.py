@@ -4,6 +4,7 @@ import math
 import os
 import random
 
+from lighting import draw_lit_overlay_1x
 from palette import ASSETS_DIR, ROOM_H, ROOM_W
 from props import FLOAT_PROPS, SELF_LIT_PROPS
 from room import is_exposed_glass
@@ -160,13 +161,16 @@ class Fx:
     def tear(self, x, y):
         self.add(x, y, vy=3.0, g=14.0, life=0.85, color=(122, 200, 244), alpha=0.95)
 
-    def crumb(self, x, y, floor_y, cols=((226, 76, 76), (248, 224, 152), (212, 154, 90))):
-        for i in range(3):
+    def crumb(self, x, y, floor_y, cols=((226, 76, 76), (248, 224, 152), (212, 154, 90)), n=3, life=0.75, g=115.0):
+        for i in range(n):
             self.add(
-                x + self.rng.uniform(-1.5, 2.0), y,
-                vx=self.rng.uniform(-6.0, 6.0), vy=-self.rng.uniform(6.0, 13.0),
-                g=110.0, life=1.0, floor=floor_y - 1, color=cols[i % len(cols)],
+                x + self.rng.uniform(-1.0, 1.4), y,
+                vx=self.rng.uniform(-4.5, 4.5), vy=-self.rng.uniform(4.0, 8.5),
+                g=g, life=life, floor=floor_y - 1, color=cols[i % len(cols)],
             )
+
+    def droplet(self, x, y, col=(150, 88, 48)):
+        self.add(x, y, vx=self.rng.uniform(-2.0, 2.4), vy=-5.8, g=48.0, life=0.34, color=col, alpha=0.88)
 
     def fur(self, x, y, n=4):
         cols = ((240, 138, 58), (255, 241, 220), (200, 104, 36))
@@ -246,15 +250,21 @@ class Ambient:
         self.steam_t = 0.15
         self.mote_t = 0.40
 
-    def step_and_draw(self, canvas, fx, sec, curt='open', mush_bright=True, star_t=None):
-        self.steam_t -= DT
-        if self.steam_t <= 0:
-            self.steam_t = self.rng.uniform(0.55, 0.90)
-            fx.add(
-                70 + round(self.rng.uniform(-1, 1)), 39,
-                vy=-2.8, sway=0.07, life=1.7, fade_in=0.22,
-                color=(255, 248, 240), alpha=0.52, layer='back',
-            )
+    def step_and_draw(self, canvas, fx, sec, curt='open', mush_bright=True, star_t=None,
+                      steam_on=True, steam_pos=(70, 39), gh_glow=False):
+        if steam_on:
+            self.steam_t -= DT
+            if self.steam_t <= 0:
+                self.steam_t = self.rng.uniform(0.55, 0.90)
+                fx.add(
+                    steam_pos[0] + round(self.rng.uniform(-1, 1)), steam_pos[1],
+                    vy=-2.8, sway=0.07, life=1.45, fade_in=0.22,
+                    color=(255, 248, 240), alpha=0.50, layer='back',
+                )
+        if gh_glow and math.sin(sec * 2.4) > 0.45:
+            cpx = canvas.load()
+            for wx, wy in ((59, 39), (62, 39)):
+                cpx[wx, wy] = (255, 250, 210, 255)
         if mush_bright:
             self.mote_t -= DT
             if self.mote_t <= 0:
@@ -327,7 +337,7 @@ class GiftPop:
             if e['phase'] != 'close' and (box_idx is None or e['idx'] == box_idx):
                 self._begin_close(e)
 
-    def update_and_draw(self, canvas, fx):
+    def update_and_draw(self, canvas, fx, time='night', mush_bright=True, tree_on=True, curt='open'):
         alive = []
         for e in self.entries:
             e['t'] += DT
@@ -352,7 +362,10 @@ class GiftPop:
             bx, by, bw, _ = e['box']
             beat = 0 if p < 0.30 else (1 if p < 0.62 else 2)
             lid = load(f'gift_lid{e["idx"]}_{beat}.png')
-            paste_alpha(canvas, lid, bx - 2, by - 3, min(1.0, p * 2.5))
+            draw_lit_overlay_1x(
+                canvas, lid, (bx - 2, by - 3), alpha=min(1.0, p * 2.5),
+                time=time, mush_bright=mush_bright, tree_on=tree_on, curt=curt, with_shadow=False,
+            )
 
             if p > 0.15:
                 im = load(f'{e["item"]}.png')
@@ -365,7 +378,13 @@ class GiftPop:
                 ix = clamp(bx + bw * 0.5 - (x0 + x1) * 0.5, 0.0, float(ROOM_W - x1))
                 iy = by - y1 + vis_h * (1.0 - (0.4 + 0.6 * ease)) - hover
                 alpha = vis * (0.82 if e['item'] == 'ghost' else 1.0)
-                paste_alpha(canvas, im, ix, iy, alpha)
+                if e['item'] in SELF_LIT_PROPS:
+                    paste_alpha(canvas, im, ix, iy, alpha)
+                else:
+                    draw_lit_overlay_1x(
+                        canvas, im, (ix, iy), alpha=alpha,
+                        time=time, mush_bright=mush_bright, tree_on=tree_on, curt=curt, with_shadow=False,
+                    )
             alive.append(e)
         self.entries = alive
 

@@ -49,6 +49,21 @@ def draw_shadow(canvas, cx, gy, lift=0.0):
             px[x, y] = (int(r * k), int(g * k), int(b * k), al)
 
 
+def draw_prop_shadow(canvas, cx, width, gy, lift=0.0, base_alpha=0.24):
+    px = canvas.load()
+    a = max(0.05, base_alpha - lift / 55.0)
+    k = 1.0 - a
+    y = int(round(gy))
+    if not (0 <= y < ROOM_H):
+        return
+    half = max(1, int(round(width * 0.5 - lift / 30.0)))
+    x0 = int(round(cx)) - half
+    for x in range(x0, x0 + half * 2):
+        if 0 <= x < ROOM_W:
+            r, g, b, al = px[x, y]
+            px[x, y] = (int(r * k), int(g * k), int(b * k), al)
+
+
 def draw_cursor(overlay, x, y):
     ix, iy = int(round(x)), int(round(y))
     px = overlay.load()
@@ -150,7 +165,7 @@ class Fox:
             return
         if self.sq or self.sqv:
             self.sqv += (-220.0 * self.sq - 7.5 * self.sqv) * DT
-            self.sq = clamp(self.sq + self.sqv * DT, -0.28, 0.34)
+            self.sq = clamp(self.sq + self.sqv * DT, -0.18, 0.22)
             if abs(self.sq) < 0.003 and abs(self.sqv) < 0.04:
                 self.sq = self.sqv = 0.0
 
@@ -165,8 +180,8 @@ class Fox:
         self.pin_vy = 0.0
         self.ang = 0.0
         self.ang_v = 0.0
-        self.lag_y = 1.2
-        self.lag_vy = 4.0
+        self.lag_y = 3.2
+        self.lag_vy = 1.5
         self.held_t = 0.0
         self.sq = -0.18
         self.sqv = 0.0
@@ -251,14 +266,17 @@ class Fox:
             return True
         return False
 
-    def start_jump(self, tx, ty, dur=0.46, h=9.5, pose='walk_1', crouch=0.10):
+    def start_jump(self, tx, ty, dur=0.46, h=9.5, pose='walk_1', crouch=0.10, keep_face=False):
         self.state = 'jump'
         self.t = 0.0
         self.lift = 0.0
-        self.sqv += 2.2
-        if abs(tx - self.x) > 0.5:
+        self.sqv += 2.2 if h >= 6.0 else 1.5
+        if not keep_face and abs(tx - self.x) > 0.5:
             self.face = 1 if tx > self.x else -1
         self.jump = (self.x, self.y, float(tx), float(ty), dur, h, pose, crouch)
+
+    def start_mini_hop(self, tx, ty, dur=0.22, h=2.6, keep_face=True):
+        self.start_jump(tx, ty, dur=dur, h=h, pose='walk_1', crouch=0.06, keep_face=keep_face)
 
     def step_jump(self, fx):
         fx0, fy0, tx, ty, dur, h, pose, crouch = self.jump
@@ -269,7 +287,7 @@ class Fox:
             return False
         air_t = self.t - crouch
         if air_t <= DT + EPS:
-            self.sqv -= 4.2
+            self.sqv -= 4.2 if h >= 6.0 else 2.2
         k = min(1.0, (air_t + EPS) / dur)
         self.x = fx0 + (tx - fx0) * k
         self.y = fy0 + (ty - fy0) * k - math.sin(k * math.pi) * h
@@ -279,8 +297,8 @@ class Fox:
         if k >= 1.0:
             self.x, self.y, self.ground = tx, ty, ty
             self.lift = 0.0
-            self.sqv += 5.8
-            fx.dust(self.x, self.ground, 4)
+            self.sqv += 5.8 if h >= 6.0 else 2.4
+            fx.dust(self.x, self.ground, 4 if h >= 6.0 else 2)
             self.state = 'idle'
             return True
         return False
@@ -292,20 +310,21 @@ class Fox:
 
     def draw_body_4x(self, big_canvas, time='night', mush_bright=True, tree_on=True, curt='open', oy_frac=1.0):
         self.update_spring()
+        sq = clamp(self.sq, -0.18, 0.22)
         if self.state == 'held':
-            sx = (1.0 + self.sq * 0.78) * 0.95
-            sy = (1.0 - self.sq * 0.92) * 1.05
+            sx = (1.0 + sq * 0.62) * 0.96
+            sy = (1.0 - sq * 0.72) * 1.04
         elif self.state == 'hop':
             hx_, hy_, _ = HOP[self.hop_frame()]
-            sx = (1.0 + self.sq * 0.78) * hx_
-            sy = (1.0 - self.sq * 0.92) * hy_
+            sx = (1.0 + sq * 0.58) * (1.0 + (hx_ - 1.0) * 0.75)
+            sy = (1.0 - sq * 0.66) * (1.0 + (hy_ - 1.0) * 0.75)
         elif self.state == 'fall':
-            st = min(0.22, abs(self.vy) / 1100.0)
-            sx = 1.0 + self.sq * 0.78 - st * 0.5
-            sy = 1.0 - self.sq * 0.92 + st
+            st = min(0.18, abs(self.vy) / 1100.0)
+            sx = 1.0 + sq * 0.58 - st * 0.5
+            sy = 1.0 - sq * 0.66 + st
         else:
-            sx = 1.0 + self.sq * 0.78
-            sy = 1.0 - self.sq * 0.92
+            sx = 1.0 + sq * 0.58
+            sy = 1.0 - sq * 0.66
         dy = -self.lift if self.state in ('hop', 'binky') else 0.0
         draw_fox_4x(
             big_canvas,
@@ -327,13 +346,15 @@ class Fox:
 
 # 单帧四倍画面合成。
 def compose_frame(bg_1x, fox, fx, time='night', mush_bright=True, tree_on=True, curt='open',
-                  shadow=True, oy_frac=1.0, cursor=None):
+                  shadow=True, oy_frac=1.0, cursor=None, front_draw=None):
     fx.step()
     fx.draw(bg_1x, layer='back')
     fox.draw_shadow_1x(bg_1x, shadow=shadow)
     big = bg_1x.convert('RGB').resize((ROOM_W * SCALE, ROOM_H * SCALE), Image.NEAREST)
     fox.draw_body_4x(big, time=time, mush_bright=mush_bright, tree_on=tree_on, curt=curt, oy_frac=oy_frac)
     ov = Image.new('RGBA', (ROOM_W, ROOM_H), (0, 0, 0, 0))
+    if front_draw is not None:
+        front_draw(ov)
     fx.draw(ov, layer='front')
     if cursor is not None:
         draw_cursor(ov, cursor[0], cursor[1])

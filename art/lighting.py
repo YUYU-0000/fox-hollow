@@ -41,6 +41,10 @@ def ambient_state(time, tree_on, curt, mush_bright):
     return amb, amb_open
 
 
+def gh_glow_strength(time):
+    return 1.0 if time == 'night' else (0.48 if time == 'dusk' else 0.0)
+
+
 # 单像素房间光照计算。
 def light_pixel(r, g, b, x, y, time, tree_on, curt, mush_bright, amb, amb_open, with_shadow=False):
     if with_shadow:
@@ -52,22 +56,23 @@ def light_pixel(r, g, b, x, y, time, tree_on, curt, mush_bright, amb, amb_open, 
     d2 = ((x - 10) ** 2 + ((y - 78) * 1.15) ** 2) ** 0.5
     dm = min(d1, d2)
     km = max(0.0, 1.0 - dm / 54.0) ** 1.5 * 0.58 if mush_bright else max(0.0, 1.0 - dm / 26.0) ** 1.5 * 0.24
-    dg = ((x - 60) ** 2 + (y - 38) ** 2) ** 0.5
-    kg = max(0.0, 1.0 - dg / 18.0) ** 1.5 * 0.22
+    gg = gh_glow_strength(time)
+    dg = ((x - 60.5) ** 2 + ((y - 39.5) * 1.05) ** 2) ** 0.5
+    kg = max(0.0, 1.0 - dg / 21.0) ** 1.45 * 0.46 * gg
     dt = ((x - 101) ** 2 + (y - 36) ** 2) ** 0.5
     ds = ((x - 101) ** 2 + (y - 11) ** 2) ** 0.5
     kt = max(0.0, 1.0 - dt / 34.0) ** 1.4 * 0.26 if tree_on else 0.0
     ks = max(0.0, 1.0 - ds / 10.0) ** 1.5 * 0.24 if tree_on else 0.0
     warm = min(1.0, km + kg + kt * 0.6)
 
-    r = min(255, int(r + (255 - r) * warm * 0.52))
-    g = min(255, int(g + (192 - g) * warm * 0.38))
-    b = min(255, int(b + (102 - b) * warm * 0.16))
+    r = min(255, int(r + (255 - r) * warm * 0.54))
+    g = min(255, int(g + (194 - g) * warm * 0.40))
+    b = min(255, int(b + (104 - b) * warm * 0.16))
 
     if amb_open[0] < 1.0:
         lm = max(0.0, 1.0 - dm / 66.0) ** 0.9 if mush_bright else max(0.0, 1.0 - dm / 30.0) ** 0.9 * 0.38
         lt = (max(0.0, 1.0 - dt / 30.0) * 0.30 + ks) if tree_on else 0.0
-        lg = max(0.0, 1.0 - dg / 20.0) * 0.22
+        lg = max(0.0, 1.0 - dg / 24.0) ** 1.05 * 0.55 * gg
         lift = min(1.0, lm * 0.85 + lt + lg)
     else:
         lift = 0.0
@@ -160,20 +165,44 @@ def tint_sprite(im, warm, m, strength=0.38):
     return out
 
 
-# 动态叠加贴图的房间同款光照绘制。
-def draw_lit_overlay_1x(bg_1x, sprite, pos, dx=0, dy=0, time='night', mush_bright=True, tree_on=True, curt='open', with_shadow=True):
+# 动态叠加贴图的光照混合绘制。
+def draw_lit_overlay_1x(bg_1x, sprite, pos, dx=0, dy=0, alpha=1.0, time='night',
+                        mush_bright=True, tree_on=True, curt='open', with_shadow=True):
+    if alpha <= 0.02:
+        return
     amb, amb_open = ambient_state(time, tree_on, curt, mush_bright)
-    x0, y0 = pos[0] + dx, pos[1] + dy
+    x0, y0 = int(round(pos[0] + dx)), int(round(pos[1] + dy))
     spx = sprite.load()
     bpx = bg_1x.load()
     for sy in range(sprite.height):
         for sx in range(sprite.width):
             r, g, b, al = spx[sx, sy]
-            if al < 128:
+            a = (al / 255.0) * alpha
+            if a <= 0.02:
                 continue
             x, y = x0 + sx, y0 + sy
             if 0 <= x < ROOM_W and 0 <= y < ROOM_H:
                 nr, ng, nb = light_pixel(
                     r, g, b, x, y, time, tree_on, curt, mush_bright, amb, amb_open, with_shadow=with_shadow
                 )
-                bpx[x, y] = (nr, ng, nb, 255)
+                br, bg_, bb, bal = bpx[x, y]
+                if a >= 0.98:
+                    bpx[x, y] = (nr, ng, nb, 255)
+                elif bal == 0:
+                    bpx[x, y] = (nr, ng, nb, int(255 * a))
+                elif bal == 255:
+                    bpx[x, y] = (
+                        int(br * (1.0 - a) + nr * a),
+                        int(bg_ * (1.0 - a) + ng * a),
+                        int(bb * (1.0 - a) + nb * a),
+                        255,
+                    )
+                else:
+                    ba = bal / 255.0
+                    oa = a + ba * (1.0 - a)
+                    bpx[x, y] = (
+                        int((nr * a + br * ba * (1.0 - a)) / oa),
+                        int((ng * a + bg_ * ba * (1.0 - a)) / oa),
+                        int((nb * a + bb * ba * (1.0 - a)) / oa),
+                        int(255 * oa),
+                    )

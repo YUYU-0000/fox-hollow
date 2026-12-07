@@ -1,7 +1,8 @@
 # 房间底图绘制模块，包含墙地，雪窗，窗帘，矮柜，壁架，圣诞树，地毯和树桩。
 from PIL import Image
 import os
-from lighting import apply_room_lighting
+from food import MUG_HOME, PLATE_HOME, get_food
+from lighting import apply_room_lighting, draw_lit_overlay_1x, gh_glow_strength
 from palette import ART_DIR, ROOM_H, ROOM_W, hx
 from room_fx import GIFT_BOXES
 from scarf import DEFAULT_STUMP_SCARF, draw_stump_scarf
@@ -11,6 +12,8 @@ TIMES = ('day', 'dusk', 'night')
 WIN_GLASS = (10, 10, 40, 40)
 WIN_SILL_Y = 42
 GLOBE_POS = (31, 36)
+GH_WIN_PX = ((59, 39), (59, 40), (62, 39), (62, 40))
+GH_FRAME_PX = ((58, 39), (58, 40), (63, 39), (63, 40))
 
 SKY_PAL = {
     'day':   ('#A6B8C8', '#DCE4EC', '#C8D2DC', '#AEB8C4', '#38524A', '#EAF0F4', '#E2E8EE', '#CBD4DE'),
@@ -227,8 +230,8 @@ def draw_curtains(cv, curt):
             cv.dot(x, 6, '#FFE6A4')
 
 
-# 中间矮柜，姜饼屋，热可可和饼干。
-def draw_cabinet(cv, with_steam):
+# 中间矮柜和姜饼屋。
+def draw_cabinet(cv, time='night'):
     cx0, cx1, ctop = 53, 78, 44
     cv.rect(cx0 - 1, ctop, cx1 + 1, ctop + 2, '#B47C50')
     cv.rect(cx0 - 1, ctop, cx1 + 1, ctop + 1, '#CC9466')
@@ -251,8 +254,9 @@ def draw_cabinet(cv, with_steam):
         '..rIrrrrrrIr..', '.rIIIIIIIIIIr.', '..bBBBBBBBBb..', '..bBwyBBywBb..',
         '..bBwyBBywBb..', '..bBBBddBBBb..', '..bBBBddBBBb..', '..IiIiddIiIi..',
     )
+    win_col = '#C49464' if time == 'day' else ('#FFE28A' if time == 'dusk' else '#FFE894')
     cols = {'r': '#8E3A2A', 'I': '#F6EEE0', 'B': '#B8743A', 'b': '#8A5226',
-            'w': '#F6EEE0', 'y': '#FFD86A', 'd': '#6E3A1E', 'i': '#D84A50'}
+            'w': '#F6EEE0', 'y': win_col, 'd': '#6E3A1E', 'i': '#D84A50'}
     for r, row in enumerate(gh):
         for c, ch in enumerate(row):
             if ch in cols:
@@ -261,26 +265,30 @@ def draw_cabinet(cv, with_steam):
         cv.dot(x, y, '#D84A50')
     cv.dot(cx0 + 8, 37, '#4A925A')
 
-    mx = cx0 + 16
-    cv.rect(mx, ctop - 4, mx + 4, ctop, '#E8E0D6')
-    cv.rect(mx, ctop - 4, mx + 4, ctop - 3, '#C8BEB0')
-    cv.rect(mx + 1, ctop - 4, mx + 3, ctop - 3, '#6E4026')
-    cv.dot(mx + 4, ctop - 3, '#E8E0D6')
-    cv.dot(mx + 4, ctop - 2, '#E8E0D6')
-    cv.dot(mx + 1, ctop - 2, '#D24A50')
-    cv.dot(mx + 2, ctop - 2, '#D24A50')
-    if with_steam:
-        cv.dot(mx + 2, ctop - 6, '#F2E2D0')
-        cv.dot(mx + 1, ctop - 7, '#F2E2D0')
 
-    bx = cx0 + 21
-    cv.rect(bx, ctop - 1, bx + 5, ctop, '#F2ECE4')
-    cv.dot(bx - 1, ctop - 1, '#D8D0C4')
-    cv.dot(bx + 5, ctop - 1, '#D8D0C4')
-    for x, y in ((bx + 1, ctop - 2), (bx + 3, ctop - 2), (bx + 2, ctop - 3)):
-        cv.dot(x, y, '#C8884A')
-        cv.dot(x + 1, y, '#B07038')
-    cv.dot(bx + 2, ctop - 3, '#F6EEE0')
+# 姜饼屋黄昏和夜晚的窗户自发光。
+def apply_gingerbread_glow(cv, time):
+    if gh_glow_strength(time) <= 0.01:
+        return
+    for wx, wy in GH_WIN_PX:
+        if time == 'night':
+            cv.px[wx, wy] = hx('#FFF7C6') if wy == 39 else hx('#FFD45E')
+        else:
+            cr, cg, cb = cv.px[wx, wy]
+            tr, tg, tb = hx('#FFF2B4') if wy == 39 else hx('#FFD86C')
+            cv.px[wx, wy] = (
+                int(cr + (tr - cr) * 0.65),
+                int(cg + (tg - cg) * 0.65),
+                int(cb + (tb - cb) * 0.65),
+            )
+    if time == 'night':
+        for fx_, fy_ in GH_FRAME_PX:
+            cr, cg, cb = cv.px[fx_, fy_]
+            cv.px[fx_, fy_] = (
+                min(255, int(cr * 1.18 + 20)),
+                min(255, int(cg * 1.14 + 14)),
+                min(255, int(cb * 1.05 + 4)),
+            )
 
 
 # 暖木壁架，小书，星光瓶和迷你圣诞树。
@@ -558,17 +566,34 @@ def draw_stump(cv, mush_bright, with_fox, scarf_key=DEFAULT_STUMP_SCARF):
 
 
 # 房间底图总渲染入口。
-def render_room(time='night', tree_on=True, curt='open', mush_bright=True, with_fox=False, scarf_key=DEFAULT_STUMP_SCARF):
+def render_room(time='night', tree_on=True, curt='open', mush_bright=True, with_fox=False,
+                scarf_key=DEFAULT_STUMP_SCARF, with_food=False):
     cv = Canvas()
     draw_shell(cv)
     draw_window(cv, time)
     draw_curtains(cv, curt)
-    draw_cabinet(cv, with_steam=with_fox)
+    draw_cabinet(cv, time=time)
     draw_shelf(cv)
     draw_tree(cv, tree_on)
     draw_rug(cv)
     draw_stump(cv, mush_bright, with_fox, scarf_key=scarf_key)
     apply_room_lighting(cv, time, tree_on, curt, mush_bright, skip_fn=(is_exposed_glass if curt == 'open' else None))
+    apply_gingerbread_glow(cv, time)
+    if with_food:
+        out = cv.img.convert('RGBA')
+        draw_lit_overlay_1x(
+            out, get_food('cocoa_2'), MUG_HOME,
+            time=time, mush_bright=mush_bright, tree_on=tree_on, curt=curt, with_shadow=False,
+        )
+        draw_lit_overlay_1x(
+            out, get_food('plate_3'), PLATE_HOME,
+            time=time, mush_bright=mush_bright, tree_on=tree_on, curt=curt, with_shadow=False,
+        )
+        if with_fox:
+            px = out.load()
+            px[MUG_HOME[0] + 2, MUG_HOME[1] - 2] = (242, 226, 208, 255)
+            px[MUG_HOME[0] + 1, MUG_HOME[1] - 3] = (242, 226, 208, 255)
+        return out.convert('RGB')
     return cv.img
 
 

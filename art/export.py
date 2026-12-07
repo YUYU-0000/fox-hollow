@@ -3,6 +3,7 @@ from PIL import Image, ImageDraw
 import os
 
 from palette import ART_DIR, ASSETS_DIR, PREV_DIR, grid_to_image, load_font, rim_image
+import food
 import fox_poses
 import props
 import room
@@ -15,18 +16,18 @@ def export_room():
     os.makedirs(ASSETS_DIR, exist_ok=True)
     os.makedirs(PREV_DIR, exist_ok=True)
 
-    with_fox = room.render_room('night', True, 'open', True, with_fox=True)
+    with_fox = room.render_room('night', True, 'open', True, with_fox=True, with_food=True)
     with_fox.save(os.path.join(ART_DIR, 'room.png'))
     with_fox.resize((room.W * 6, room.H * 6), Image.NEAREST).save(os.path.join(ART_DIR, 'room_preview.png'))
 
-    clean = room.render_room('night', True, 'open', True, with_fox=False)
+    clean = room.render_room('night', True, 'open', True, with_fox=False, with_food=False)
     clean.save(os.path.join(ASSETS_DIR, 'room.png'))
 
     for t in room.TIMES:
         for ton in (True, False):
             for curt in ('open', 'closed'):
                 for mb in (True, False):
-                    im = room.render_room(t, ton, curt, mb, with_fox=False)
+                    im = room.render_room(t, ton, curt, mb, with_fox=False, with_food=False)
                     fn = f'room_{t}_{"on" if ton else "off"}_{curt}_{"bright" if mb else "dim"}.png'
                     im.save(os.path.join(ASSETS_DIR, fn))
 
@@ -47,7 +48,7 @@ def export_room():
         ox = 12 + c * (cw + 12)
         oy = 12 + r * (ch + 30)
         d.text((ox + 4, oy + 4), label, fill=(248, 232, 206), font=font)
-        im = room.render_room(t, ton, curt, mb, with_fox=False).resize((cw, ch), Image.NEAREST)
+        im = room.render_room(t, ton, curt, mb, with_fox=False, with_food=True).resize((cw, ch), Image.NEAREST)
         sheet.paste(im, (ox, oy + 26))
     sheet.save(os.path.join(PREV_DIR, 'room_states.png'))
 
@@ -115,7 +116,7 @@ def export_fox_and_props():
         p_card.paste(big, (ox + (cell_w - 8 - big.width) // 2, oy + 22 + (76 - big.height) // 2), big)
     p_card.save(os.path.join(PREV_DIR, 'props.png'))
 
-    base = room.render_room('night', True, 'open', True, with_fox=False).convert('RGBA')
+    base = room.render_room('night', True, 'open', True, with_fox=False, with_food=True).convert('RGBA')
     placements = (
         ('sleep_0', 15, 63),
         ('idle_0',  48, 69),
@@ -206,11 +207,48 @@ def export_scarves():
     sheet.save(os.path.join(PREV_DIR, 'scarf_styles.png'))
 
 
+# 餐具，食物和玻璃可可壶导出。
+def export_food():
+    os.makedirs(ASSETS_DIR, exist_ok=True)
+    os.makedirs(PREV_DIR, exist_ok=True)
+
+    for k in food.FOOD_SPRITES:
+        food.get_food(k).save(os.path.join(ASSETS_DIR, f'{k}.png'))
+
+    shell = food.get_food('cocoa_jug_shell')
+    fill = food.get_food('cocoa_jug_fill')
+    cards = [
+        ('可可满', food.get_food('cocoa_2')),
+        ('可可半', food.get_food('cocoa_1')),
+        ('可可空', food.get_food('cocoa_0')),
+        ('饼干3', food.get_food('plate_3')),
+        ('饼干2', food.get_food('plate_2')),
+        ('饼干1', food.get_food('plate_1')),
+        ('饼干0', food.get_food('plate_0')),
+        ('单块', food.get_food('cookie_one')),
+        ('壶满', food.compose_jug_level(shell, fill, 1.0)),
+        ('壶半', food.compose_jug_level(shell, fill, 0.5)),
+        ('壶空', food.compose_jug_level(shell, fill, 0.0)),
+    ]
+    scale = 8
+    font = load_font(14)
+    cell_w, cell_h = 84, 88
+    sheet = Image.new('RGB', (16 + len(cards) * cell_w, cell_h + 24), (48, 34, 26))
+    d = ImageDraw.Draw(sheet)
+    for i, (lbl, im) in enumerate(cards):
+        ox = 12 + i * cell_w
+        d.text((ox + 4, 8), lbl, fill=(248, 232, 206), font=font)
+        big = im.resize((im.width * scale, im.height * scale), Image.NEAREST)
+        sheet.paste(big, (ox + 4, 86 - big.height), big)
+    sheet.save(os.path.join(PREV_DIR, 'food.png'))
+
+
 def export_all():
     export_room()
     export_fox_and_props()
     export_fx()
     export_scarves()
+    export_food()
 
 
 if __name__ == '__main__':

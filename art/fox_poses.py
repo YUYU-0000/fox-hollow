@@ -688,6 +688,64 @@ CHEW_0 = [
 
 CHEW_1 = SIT_BASE
 
+# 捧饼干啃咬动作。
+EAT_0 = [
+    "................",
+    "................",
+    "................",
+    "........F.F.....",
+    "........FFFF....",
+    ".......FFFFFF...",
+    ".......FFFFFFF..",
+    ".......FPWWWWE..",
+    "........WWWW....",
+    ".......BBBB.kK..",
+    ".....FBBBBWkdK..",
+    "....FFbBBFWWKK..",
+    "...FFFfFbBFF....",
+    "...FFFFFFFFF....",
+    "....FFFFFFF.....",
+    "................",
+]
+
+EAT_1 = [
+    "................",
+    "................",
+    "................",
+    "................",
+    "........F.F.....",
+    "........FFFF....",
+    ".......FFFFFF...",
+    ".......FFFFFFF..",
+    ".......FPWWWWE..",
+    ".......BWWWW.k..",
+    ".....FBBBBWkdK..",
+    "....FFbBBFWWK...",
+    "...FFFfFbBFF....",
+    "...FFFFFFFFF....",
+    "....FFFFFFF.....",
+    "................",
+]
+
+EAT_2 = [
+    "................",
+    "................",
+    "................",
+    "........F.F.....",
+    "........FFFF....",
+    ".......FFFFFF...",
+    ".......FFFFFFF..",
+    ".......FPWWWWE..",
+    "........WWWW....",
+    ".......BBBB.....",
+    ".....FBBBBWkK...",
+    "....FFbBBFWW....",
+    "...FFFfFbBFF....",
+    "...FFFFFFFFF....",
+    "....FFFFFFF.....",
+    "................",
+]
+
 
 # 理毛动作。
 GROOM_0 = [
@@ -910,6 +968,13 @@ POSES = {
     'chew_0':    lambda: draw_grid(CHEW_0, (11, 6), 'vdot', blush='C'),
     'chew_1':    lambda: draw_grid(CHEW_1, (11, 5), 'happy', blush='H'),
 
+    'eat_0':     lambda: draw_grid(EAT_0, (10, 5), 'open', blush='C'),
+    'eat_1':     lambda: draw_grid(EAT_1, (10, 6), 'shut', blush='H'),
+    'eat_2':     lambda: draw_grid(EAT_2, (10, 5), 'happy', blush='H'),
+
+    'sip_0':     lambda: draw_grid(CHEW_0, (11, 6), 'shut', blush='H'),
+    'sip_1':     lambda: draw_grid(SIT_BASE, (11, 5), 'happy', blush='H'),
+
     'groom_0':   lambda: draw_grid(GROOM_0, (11, 5), 'shut', blush='P'),
     'groom_1':   lambda: draw_grid(GROOM_1, (10, 5), 'happy', blush='H'),
 
@@ -959,6 +1024,8 @@ GROUPS = [
     ('drowsy',      '打盹',     [('drowsy_0', '半眯'), ('drowsy_1', '点头'), ('drowsy_2', '回神')]),
     ('cold',        '冷暖',     [('cold_0', '缩围巾'), ('cold_1', '发抖'), ('cold_2', '甩毛')]),
     ('chew',        '吃饼干',   [('chew_0', '轻嚼'), ('chew_1', '满足')]),
+    ('eat',         '捧曲奇',   [('eat_0', '捧整块'), ('eat_1', '咔嚓咬'), ('eat_2', '嚼半块')]),
+    ('sip',         '喝可可',   [('sip_0', '轻啜'), ('sip_1', '暖眯')]),
     ('groom',       '理毛',     [('groom_0', '贴尾'), ('groom_1', '蹭尾')]),
     ('happy',       '开心',     [('happy_0', '摇尾'), ('happy_1', '小跳')]),
     ('shock',       '惊吓',     [('shock_0', '吓跳'), ('shock_1', '冷汗')]),
