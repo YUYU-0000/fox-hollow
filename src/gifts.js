@@ -125,13 +125,8 @@
       const ix = Nest.clamp(Math.round(box.x + (box.w - im.width) / 2), 0, 120 - im.width);
       const iy = Math.round(box.y - im.height * (0.4 + 0.6 * ease) - hover);
       const alpha = vis * (kind === 'ghost' ? 0.82 : 1);
-      if (SELF_LIT.includes(kind)) {
-        ctx.globalAlpha = alpha;
-        ctx.drawImage(im, ix, iy);
-        ctx.globalAlpha = 1;
-      } else {
-        Nest.light.draw(ctx, im, ix, iy, 1, alpha);
-      }
+      const strength = SELF_LIT.includes(kind) ? 0.30 : (kind === 'ghost' ? 0.80 : 1);
+      Nest.light.draw(ctx, im, ix, iy, strength, alpha);
     }
   }
 

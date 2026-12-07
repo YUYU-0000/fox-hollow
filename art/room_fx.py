@@ -11,6 +11,12 @@ FX_PAL = {
     'y': '#E8C46A',
     'g': '#3C6E42',
     'G': '#568652',
+    'a': '#E2B43C',
+    'A': '#FFE278',
+    'c': '#FFE88C',
+    'C': '#FFF7C4',
+    'f': '#E8C89E',
+    'h': '#FFD45E',
 }
 
 STEAM_ALPHA = {'w': 140, 's': 85}
@@ -29,8 +35,26 @@ SPORE_1 = ('...', '.Y.', '...')
 NEEDLE_0 = ('Ggg.', '.gGg', '....')
 NEEDLE_1 = ('.gG.', 'ggGg', '..g.')
 
-JAR_0 = ('.Y..', '..y.', 'y..W', '.W..', '..Y.')
-JAR_1 = ('..y.', '.W..', '..Y.', 'Y..y', '.y..')
+TREE_STAR_0 = (
+    '..a..',
+    '.aAa.',
+    'aAcAa',
+    '.aAa.',
+    '.a.a.',
+)
+
+TREE_STAR_1 = (
+    '..a..',
+    '.aAa.',
+    'aACAa',
+    '.aAa.',
+    '.a.a.',
+)
+
+GH_LIT = (
+    'fC..Cf',
+    'fh..hf',
+)
 
 # 四个圣诞礼盒的位置，尺寸和配色。
 GIFT_BOXES = (
@@ -87,8 +111,9 @@ FX_SPRITES = {
     'spore_1':    SPORE_1,
     'needle_0':   NEEDLE_0,
     'needle_1':   NEEDLE_1,
-    'jar_glow_0': JAR_0,
-    'jar_glow_1': JAR_1,
+    'tree_star0': TREE_STAR_0,
+    'tree_star1': TREE_STAR_1,
+    'gh_lit':     GH_LIT,
 }
 
 LID_KEYS = tuple(f'gift_lid{bi}_{bt}' for bi in range(len(GIFT_BOXES)) for bt in range(3))
@@ -99,7 +124,8 @@ PREVIEW_GROUPS = (
     ('雪球飞雪', ('globe_0', 'globe_1', 'globe_2')),
     ('蘑菇孢子', ('spore_0', 'spore_1')),
     ('飘落松针', ('needle_0', 'needle_1')),
-    ('星光瓶',   ('jar_glow_0', 'jar_glow_1')),
+    ('树顶星光', ('tree_star0', 'tree_star1')),
+    ('姜饼屋窗', ('gh_lit',)),
     ('红盒翻盖', ('gift_lid0_0', 'gift_lid0_1', 'gift_lid0_2')),
     ('白盒翻盖', ('gift_lid3_0', 'gift_lid3_1', 'gift_lid3_2')),
 )

@@ -25,14 +25,16 @@
 
   const clampCookieX = (x) => clamp(x, B.wallL + 1, B.wallR - 2);
   function landingY(x, y) {
-    if (P.onCabinetX(x) && y < CAB.top) return CAB.top - 1;
+    for (const s of P.surfaces()) {
+      if (x >= s.x0 && x <= s.x1 && y <= s.top + 1) return s.top - 1;
+    }
     if (P.onRugX(x) && y <= RUG.y) return RUG.y - 1;
     return Math.min(B.floorMax - 1, P.floorAt(x, y));
   }
 
   function makeCookie(x, y, vx = 0, vy = 0, rest = false) {
     const cx = clampCookieX(x);
-    const cy = rest ? clamp(y, CAB.top - 1, B.floorMax - 1) : y;
+    const cy = rest ? clamp(y, B.shelf.top - 1, B.floorMax - 1) : y;
     const c = P.create('cookie', 3, 3, cx, cy, {
       vx, vy, rest, state: rest ? 'rest' : 'fall', at: landingY(cx, cy), fade: 1, fading: false,
     });
@@ -66,8 +68,8 @@
     for (const it of items) P.clampSaved(it);
     for (const [x, y] of (saved.floor || []).slice(-MAX_FLOOR)) {
       const cx = clampCookieX(x);
-      const onCab = P.onCabinetX(cx) && Math.abs(y - (CAB.top - 1)) <= 2;
-      const cy = onCab ? CAB.top - 1 : clamp(y, P.floorMinAt(cx), B.floorMax - 1);
+      const elev = P.surfaceYAt(cx, y + 1);
+      const cy = elev != null ? elev - 1 : clamp(y, P.floorMinAt(cx), B.floorMax - 1);
       floor.push(makeCookie(cx, cy, 0, 0, true));
     }
     food.refillDay = saved.refillDay || 0;
@@ -305,9 +307,14 @@
       if (c.x < B.wallL + 1 || c.x > B.wallR - 2) { c.x = clampCookieX(c.x); c.vx = -c.vx * 0.45; }
       if (c.y < B.ceil && c.vy < 0) { c.y = B.ceil; c.vy = -c.vy * 0.45; }
 
-      const onCab = P.onCabinetX(c.x) && beforeY <= CAB.top && c.y >= CAB.top - 1;
-      const onRug = !onCab && P.onRugX(c.x);
-      const targetY = onCab ? CAB.top - 1 : (onRug ? RUG.y - 1 : Math.min(B.floorMax - 1, P.floorAt(c.x, Math.max(c.at, c.y))));
+      let surfTop = null;
+      if (c.vy > 0) {
+        for (const s of P.surfaces()) {
+          if (c.x >= s.x0 && c.x <= s.x1 && beforeY <= s.top + 2 && c.y >= s.top - 1) { surfTop = s.top; break; }
+        }
+      }
+      const onRug = surfTop == null && P.onRugX(c.x);
+      const targetY = surfTop != null ? surfTop - 1 : (onRug ? RUG.y - 1 : Math.min(B.floorMax - 1, P.floorAt(c.x, Math.max(c.at, c.y))));
       if (c.vy > 0 && c.y >= targetY) {
         const hitVy = c.vy;
         c.y = targetY;
@@ -351,10 +358,7 @@
     list.push({
       y: P.layerY(plate),
       draw: (ctx) => {
-        if (plate.state !== 'rest' || food.onFloor(plate)) {
-          const gy = food.onFloor(plate) ? plate.bottom() : (P.onCabinetX(plate.x + 3) && plate.bottom() <= CAB.top + 1 ? CAB.top : B.floorDef);
-          P.drawShadow(ctx, plate.x + 3, 5, gy, Math.max(0, gy - plate.bottom()), 0.24);
-        }
+        P.drawGroundedShadow(ctx, plate, 5, food.onFloor(plate));
         P.drawSprite(ctx, Nest.img[`plate_${plate.cookies}`], plate);
         FX.drawPlateExtra(ctx, plate);
       },
@@ -362,10 +366,7 @@
     list.push({
       y: P.layerY(mug),
       draw: (ctx) => {
-        if (mug.state !== 'rest' || food.onFloor(mug)) {
-          const gy = food.onFloor(mug) ? mug.bottom() : (P.onCabinetX(mug.x + 2.5) && mug.bottom() <= CAB.top + 1 ? CAB.top : B.floorDef);
-          P.drawShadow(ctx, mug.x + 2.5, 4, gy, Math.max(0, gy - mug.bottom()), 0.28);
-        }
+        P.drawGroundedShadow(ctx, mug, 4, food.onFloor(mug));
         FX.drawMug(ctx, mug);
       },
     });

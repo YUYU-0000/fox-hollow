@@ -235,6 +235,7 @@
     }
 
     treeChanged() { this.glanceAt(101); }
+    ghChanged() { this.glanceAt(60); }
     globeShaken() { this.glanceAt(33); }
 
     meteor() {

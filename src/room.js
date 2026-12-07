@@ -8,6 +8,7 @@
   const TREE = { x0: 86, x1: 116, y0: 8, y1: 56 };
   const CURTAIN = { x0: 4, x1: 46, y0: 4, y1: 48 };
   const GLOBE = { x0: 30, x1: 36, y0: 35, y1: 42, pos: [31, 36] };
+  const GH = { x0: 54, x1: 67, y0: 32, y1: 44 };
   const MUSH_R = { x0: 33, x1: 43, y0: 74, y1: 82 };
   const MUSH_L = { x0: 6, x1: 14, y0: 76, y1: 82 };
   const STUMP_SCARF = { x0: 15, x1: 31, y0: 76, y1: 83 };
@@ -80,6 +81,7 @@
   const initTree = saved.treeOn !== false;
   const initCurt = saved.curt === 'closed' ? 'closed' : 'open';
   const initMush = saved.mushBright !== false;
+  const initGh = saved.ghOn !== false;
 
   const room = {
     time: 'night',
@@ -88,13 +90,15 @@
     treeK: initTree ? 1 : 0,
     openK: initCurt === 'open' ? 1 : 0,
     mushK: initMush ? 1 : 0,
+    ghK: initGh ? 1 : 0,
     globeT: 0,
     treeOn: initTree,
     curt: initCurt,
     mushBright: initMush,
-    SPOT, BOUNDS, GLASS, GLOBE, isExposedGlass,
+    ghOn: initGh,
+    SPOT, BOUNDS, GLASS, GLOBE, GH, isExposedGlass,
   };
-  const save = () => store.save({ treeOn: room.treeOn, curt: room.curt, mushBright: room.mushBright });
+  const save = () => store.save({ treeOn: room.treeOn, curt: room.curt, mushBright: room.mushBright, ghOn: room.ghOn });
 
   room.night = () => room.time === 'night';
   room.daylight = () => room.time !== 'night';
@@ -105,8 +109,8 @@
   };
   room.ghGlow = () => {
     const { a, b, k } = room.blend;
-    const w = (t) => (t === 'night' ? 1 : t === 'dusk' ? 0.48 : 0);
-    return w(a) + (w(b) - w(a)) * k;
+    const w = (t) => (t === 'night' ? 1 : t === 'dusk' ? 0.55 : 0.25);
+    return (w(a) + (w(b) - w(a)) * k) * room.ghK;
   };
 
   // 双缓冲切换底图。
@@ -178,6 +182,13 @@
     Nest.emit('curtain', curt);
   };
 
+  room.setGh = (on) => {
+    if (on === room.ghOn) return;
+    room.ghOn = on;
+    save();
+    Nest.emit('gingerbread', on);
+  };
+
   room.update = (dt) => {
     room.blend = skyBlend(Nest.minutes() / 60);
     room.time = room.blend.k < 0.5 ? room.blend.a : room.blend.b;
@@ -187,6 +198,7 @@
     room.treeK = moveToward(room.treeK, room.treeOn ? 1 : 0, dt / CLICK_FADE);
     room.openK = moveToward(room.openK, room.curt === 'open' ? 1 : 0, dt / CLICK_FADE);
     room.mushK = moveToward(room.mushK, room.mushBright ? 1 : 0, dt / MUSH_FADE);
+    room.ghK = moveToward(room.ghK, room.ghOn ? 1 : 0, dt / CLICK_FADE);
     if (room.globeT > 0) room.globeT = Math.max(0, room.globeT - dt);
 
     for (const w of twinkle) {
@@ -210,6 +222,10 @@
     }
     if (inside(CURTAIN, x, y)) {
       room.setCurtain(room.curt === 'open' ? 'closed' : 'open');
+      return true;
+    }
+    if (inside(GH, x, y)) {
+      room.setGh(!room.ghOn);
       return true;
     }
     if (inside(MUSH_R, x, y) || inside(MUSH_L, x, y)) {
@@ -248,27 +264,24 @@
       Nest.light.draw(ctx, Nest.img[`globe_${idx}`], GLOBE.pos[0], GLOBE.pos[1], 1, a);
     }
 
-    // 壁架星光瓶微闪。
-    const jarIdx = Math.floor(Nest.clock * 1.4) % 2;
-    ctx.globalAlpha = 0.55 + 0.35 * room.darkness();
-    ctx.drawImage(Nest.img[`jar_glow_${jarIdx}`], 64, 14);
-    ctx.globalAlpha = 1;
-
-    // 姜饼屋夜光呼吸。
-    const gh = room.ghGlow();
-    if (gh > 0.7 && Math.sin(Nest.clock * 2.4) > 0.45) {
-      ctx.fillStyle = `rgba(255,250,210,${0.65 * gh})`;
-      ctx.fillRect(59, 39, 1, 1);
-      ctx.fillRect(62, 39, 1, 1);
+    // 姜饼屋窗户灯光。
+    if (room.ghK > 0.01) {
+      ctx.globalAlpha = room.ghK * (0.65 + 0.35 * room.darkness());
+      ctx.drawImage(Nest.img.gh_lit, 58, 39);
+      ctx.globalAlpha = 1;
     }
 
-    // 圣诞树彩灯闪烁。
+    // 圣诞树彩灯与树顶星星。
     if (room.treeK > 0) {
       LIGHT_SPOTS.forEach(([x, y], i) => {
         ctx.globalAlpha = room.treeK * twinkle[i].val;
         ctx.fillStyle = LIGHT_COLS[i % LIGHT_COLS.length];
         ctx.fillRect(x, y, 1, 1);
       });
+      ctx.globalAlpha = room.treeK;
+      ctx.drawImage(Nest.img.tree_star0, 99, 9);
+      ctx.globalAlpha = room.treeK * ((Math.sin(Nest.clock * 2.2) + 1) * 0.5);
+      ctx.drawImage(Nest.img.tree_star1, 99, 9);
       ctx.globalAlpha = 1;
     }
   };
@@ -281,7 +294,7 @@
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     if (room.mushK > 0.01) {
-      const mk = (0.04 + 0.055 * dark + 0.008 * Math.sin(Nest.clock * 1.8)) * room.mushK;
+      const mk = (0.04 + 0.06 * dark + 0.008 * Math.sin(Nest.clock * 1.8)) * room.mushK;
       const g = ctx.createRadialGradient(37, 77, 1, 37, 77, 26);
       g.addColorStop(0, `rgba(255,214,120,${mk})`);
       g.addColorStop(1, 'rgba(255,190,90,0)');
@@ -289,20 +302,20 @@
       ctx.fillRect(10, 50, 56, 40);
     }
     if (gh > 0.01) {
-      const gk = (0.045 + 0.01 * Math.sin(Nest.clock * 2.4)) * gh;
-      const g = ctx.createRadialGradient(60.5, 39.5, 1, 60.5, 39.5, 16);
-      g.addColorStop(0, `rgba(255,210,115,${gk})`);
+      const gk = (0.04 + 0.09 * dark + 0.01 * Math.sin(Nest.clock * 2.0)) * room.ghK;
+      const g = ctx.createRadialGradient(60.5, 39.5, 1, 60.5, 39.5, 19);
+      g.addColorStop(0, `rgba(255,212,118,${gk})`);
       g.addColorStop(1, 'rgba(255,180,80,0)');
       ctx.fillStyle = g;
-      ctx.fillRect(44, 23, 34, 34);
+      ctx.fillRect(41, 20, 40, 40);
     }
     if (room.treeK > 0.01) {
-      const tk = (0.03 + 0.05 * dark + 0.01 * Math.sin(Nest.clock * 2.2)) * room.treeK;
-      const sg = ctx.createRadialGradient(101, 11.5, 0.5, 101, 11.5, 7);
-      sg.addColorStop(0, `rgba(255,228,130,${tk})`);
+      const tk = (0.08 + 0.14 * dark + 0.02 * Math.sin(Nest.clock * 2.2)) * room.treeK;
+      const sg = ctx.createRadialGradient(101, 11.5, 0.5, 101, 11.5, 9);
+      sg.addColorStop(0, `rgba(255,234,148,${tk})`);
       sg.addColorStop(1, 'rgba(255,200,80,0)');
       ctx.fillStyle = sg;
-      ctx.fillRect(93, 3, 17, 17);
+      ctx.fillRect(91, 1, 21, 21);
     }
     ctx.restore();
   };

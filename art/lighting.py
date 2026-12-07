@@ -37,7 +37,7 @@ def gh_glow_strength(time):
 
 
 # 单像素房间光照计算。
-def light_pixel(r, g, b, x, y, time, tree_on, curt, mush_bright, amb, amb_open, with_shadow=False):
+def light_pixel(r, g, b, x, y, time, tree_on, curt, mush_bright, amb, amb_open, with_shadow=False, gh_on=False):
     if with_shadow:
         for x0, y0, x1, y1, k in GROUND_SHADOWS:
             if x0 <= x < x1 and y0 <= y < y1:
@@ -46,8 +46,8 @@ def light_pixel(r, g, b, x, y, time, tree_on, curt, mush_bright, amb, amb_open, 
     d1 = ((x - 37) ** 2 + ((y - 77) * 1.15) ** 2) ** 0.5
     d2 = ((x - 10) ** 2 + ((y - 78) * 1.15) ** 2) ** 0.5
     dm = min(d1, d2)
-    km = max(0.0, 1.0 - dm / 54.0) ** 1.5 * 0.58 if mush_bright else max(0.0, 1.0 - dm / 26.0) ** 1.5 * 0.24
-    gg = gh_glow_strength(time)
+    km = max(0.0, 1.0 - dm / 54.0) ** 1.5 * 0.58 if mush_bright else max(0.0, 1.0 - dm / 22.0) ** 1.5 * 0.14
+    gg = gh_glow_strength(time) if gh_on else 0.0
     dg = ((x - 60.5) ** 2 + ((y - 39.5) * 1.05) ** 2) ** 0.5
     kg = max(0.0, 1.0 - dg / 21.0) ** 1.45 * 0.46 * gg
     dt = ((x - 101) ** 2 + (y - 36) ** 2) ** 0.5
@@ -61,7 +61,7 @@ def light_pixel(r, g, b, x, y, time, tree_on, curt, mush_bright, amb, amb_open, 
     b = min(255, int(b + (104 - b) * warm * 0.16))
 
     if amb_open[0] < 1.0:
-        lm = max(0.0, 1.0 - dm / 66.0) ** 0.9 if mush_bright else max(0.0, 1.0 - dm / 30.0) ** 0.9 * 0.38
+        lm = max(0.0, 1.0 - dm / 66.0) ** 0.9 if mush_bright else max(0.0, 1.0 - dm / 26.0) ** 0.9 * 0.22
         lt = (max(0.0, 1.0 - dt / 30.0) * 0.30 + ks) if tree_on else 0.0
         lg = max(0.0, 1.0 - dg / 24.0) ** 1.05 * 0.55 * gg
         lift = min(1.0, lm * 0.85 + lt + lg)
@@ -76,7 +76,7 @@ def light_pixel(r, g, b, x, y, time, tree_on, curt, mush_bright, amb, amb_open, 
 
 
 # 整张房间底图光照处理。
-def apply_room_lighting(cv, time, tree_on, curt, mush_bright, skip_fn=None):
+def apply_room_lighting(cv, time, tree_on, curt, mush_bright, skip_fn=None, gh_on=False):
     for x0, y0, x1, y1, k in GROUND_SHADOWS:
         cv.shade(x0, y0, x1, y1, k)
 
@@ -87,7 +87,7 @@ def apply_room_lighting(cv, time, tree_on, curt, mush_bright, skip_fn=None):
             if skip_fn and skip_fn(x, y):
                 continue
             r, g, b = base[x, y]
-            cv.px[x, y] = light_pixel(r, g, b, x, y, time, tree_on, curt, mush_bright, amb, amb_open)
+            cv.px[x, y] = light_pixel(r, g, b, x, y, time, tree_on, curt, mush_bright, amb, amb_open, gh_on=gh_on)
 
 
 # 角色所在位置的环境光和毛边反光采样。

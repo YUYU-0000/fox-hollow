@@ -47,8 +47,6 @@
     init() {
       this.openedGiftBox = -1;
       this.watchingGiftBox = -1;
-      this.giftBurst = 0;
-      this.giftBurstAt = 0;
       this.giftSeq = 0;
       this.giftCoolUntil = 0;
     }
@@ -107,14 +105,12 @@
         if (this.state === 'act') this.idle(0.3);
       }
       if (!this.free()) return;
-      this.giftBurst = Nest.clock - this.giftBurstAt < 4 ? this.giftBurst + 1 : 1;
-      this.giftBurstAt = Nest.clock;
-      const seq = ++this.giftSeq, burst = this.giftBurst;
-      Nest.after(0.40, () => {
+      const seq = ++this.giftSeq;
+      Nest.after(0.45, () => {
         if (seq !== this.giftSeq || !this.free() || Nest.clock < this.giftCoolUntil) return;
         const cur = Nest.gifts.current();
-        if (!cur || !Nest.roll(burst >= 2 ? 0.65 : 0.42, 'giftNotice')) return;
-        this.giftCoolUntil = Nest.clock + Nest.rnd(14, 24);
+        if (!cur || !Nest.roll(0.22, 'giftNotice')) return;
+        this.giftCoolUntil = Nest.clock + Nest.rnd(24, 38);
         this.reactToGift(cur);
       }, this);
     }
@@ -122,8 +118,14 @@
     reactToGift(cur) {
       const { box, boxIdx, kind } = cur;
       const dist = Math.hypot(box.x + box.w / 2 - this.x, box.y + box.h - this.y);
+      if (dist > 32 || Nest.roll(0.60, 'giftStay')) {
+        if (Nest.roll(0.50, 'giftWatch')) {
+          this.interrupt();
+          return this.watchOpenGift(boxIdx, box, kind);
+        }
+        return this.glanceAt(box.x + box.w / 2);
+      }
       this.interrupt();
-      if (dist > 38) return this.watchOpenGift(boxIdx, box, kind);
       Nest.gifts.keepOpen(4.2, boxIdx);
       this.goTo(clamp(box.x - 8, 74, 102), 71, this.guard(() => {
         if (!Nest.gifts.isOpen(boxIdx)) return this.idle(0.3);

@@ -12,6 +12,12 @@ TIMES = ('day', 'dusk', 'night')
 WIN_GLASS = (10, 10, 40, 40)
 WIN_SILL_Y = 42
 GLOBE_POS = (31, 36)
+GLOBE_PIXELS = frozenset((
+    (32, 36), (33, 36), (34, 36),
+    (31, 37), (32, 37), (33, 37), (34, 37), (35, 37),
+    (31, 38), (32, 38), (33, 38), (34, 38), (35, 38),
+    (31, 39), (32, 39), (33, 39), (34, 39), (35, 39),
+))
 GH_WIN_PX = ((59, 39), (59, 40), (62, 39), (62, 40))
 GH_FRAME_PX = ((58, 39), (58, 40), (63, 39), (63, 40))
 
@@ -50,7 +56,7 @@ def curtain_open_w(y):
 
 def is_exposed_glass(x, y):
     gx0, gy0, gx1, gy1 = WIN_GLASS
-    if not (gx0 <= x < gx1 and gy0 <= y < gy1) or x in (24, 25) or y in (24, 25):
+    if not (gx0 <= x < gx1 and gy0 <= y < gy1) or x in (24, 25) or y in (24, 25) or (x, y) in GLOBE_PIXELS:
         return False
     cw = curtain_open_w(y)
     return 5 + cw <= x <= 44 - cw
@@ -254,9 +260,8 @@ def draw_cabinet(cv, time='night'):
         '..rIrrrrrrIr..', '.rIIIIIIIIIIr.', '..bBBBBBBBBb..', '..bBwyBBywBb..',
         '..bBwyBBywBb..', '..bBBBddBBBb..', '..bBBBddBBBb..', '..IiIiddIiIi..',
     )
-    win_col = '#C49464' if time == 'day' else ('#FFE28A' if time == 'dusk' else '#FFE894')
     cols = {'r': '#8E3A2A', 'I': '#F6EEE0', 'B': '#B8743A', 'b': '#8A5226',
-            'w': '#F6EEE0', 'y': win_col, 'd': '#6E3A1E', 'i': '#D84A50'}
+            'w': '#F6EEE0', 'y': '#C49464', 'd': '#6E3A1E', 'i': '#D84A50'}
     for r, row in enumerate(gh):
         for c, ch in enumerate(row):
             if ch in cols:
@@ -307,8 +312,8 @@ def draw_shelf(cv):
     cv.rect(60, sy - 4, 62, sy, '#4E7246')
 
     cv.rect(64, sy - 5, 68, sy, '#563A28')
-    cv.rect(65, sy - 4, 67, sy - 1, '#FFE490')
-    cv.dot(65, sy - 3, '#FFF8D4')
+    cv.rect(65, sy - 4, 67, sy - 1, '#D8B676')
+    cv.dot(65, sy - 3, '#EFE0B2')
     cv.rect(65, sy - 6, 67, sy - 5, '#9E6A42')
 
     mtree = ('..Y..', '..G..', '.gGg.', 'gGRGg', '.ooo.', '.oBo.')
@@ -567,7 +572,7 @@ def draw_stump(cv, mush_bright, with_fox, scarf_key=DEFAULT_STUMP_SCARF):
 
 # 房间底图总渲染入口。
 def render_room(time='night', tree_on=True, curt='open', mush_bright=True, with_fox=False,
-                scarf_key=DEFAULT_STUMP_SCARF, with_food=False):
+                scarf_key=DEFAULT_STUMP_SCARF, with_food=False, gh_on=False):
     cv = Canvas()
     draw_shell(cv)
     draw_window(cv, time)
@@ -577,8 +582,9 @@ def render_room(time='night', tree_on=True, curt='open', mush_bright=True, with_
     draw_tree(cv, tree_on)
     draw_rug(cv)
     draw_stump(cv, mush_bright, with_fox, scarf_key=scarf_key)
-    apply_room_lighting(cv, time, tree_on, curt, mush_bright, skip_fn=(is_exposed_glass if curt == 'open' else None))
-    apply_gingerbread_glow(cv, time)
+    apply_room_lighting(cv, time, tree_on, curt, mush_bright, skip_fn=(is_exposed_glass if curt == 'open' else None), gh_on=gh_on)
+    if gh_on:
+        apply_gingerbread_glow(cv, time)
     if with_food:
         out = cv.img.convert('RGBA')
         draw_lit_overlay_1x(

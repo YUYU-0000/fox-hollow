@@ -92,11 +92,11 @@
     note(x, y) { add({ x, y, vx: 1.2, vy: -4.0, life: 1.55, sway: 0.14, glyph: 'note' }); },
     sweat(x, y) {
       add({ x, y, vy: 1.8, g: 12, life: 0.95, glyph: 'sweat' });
-      add({ x: x + 1, y: y + 1, vy: 1.8, g: 12, life: 0.95, color: '#EEFAFF', alpha: 0.95 });
+      add({ x: x + 1, y: y + 1, vy: 1.8, g: 12, life: 0.95, color: '#EEFAFF', alpha: 0.95, lit: true });
     },
-    tear(x, y) { add({ x, y, vy: 3.0, g: 14, life: 0.85, color: '#7AC8F4', alpha: 0.95 }); },
+    tear(x, y) { add({ x, y, vy: 3.0, g: 14, life: 0.85, color: '#7AC8F4', alpha: 0.95, lit: true }); },
     puff(x, y, face = 1) {
-      add({ x, y, vx: face * 2.5, vy: -2.2, sway: 0.06, life: 0.85, fadeIn: 0.2, color: '#ECF4FC', alpha: 0.60 });
+      add({ x, y, vx: face * 2.5, vy: -2.2, sway: 0.06, life: 0.85, fadeIn: 0.2, color: '#ECF4FC', alpha: 0.60, lit: true });
     },
     dizzy(at) {
       for (let k = 0; k < 3; k++) {
@@ -131,11 +131,11 @@
     },
     flutter(x, y, cols = ['#B9D4F4', '#FFF1DC', '#F49AA0'], n = 5) {
       for (let i = 0; i < n; i++) {
-        add({ x: x + rnd(-5, 5), y: y + rnd(-4, 2), vx: rnd(-4, 4), vy: -rnd(3.5, 8.0), sway: 0.16, life: rnd(0.85, 1.35), color: cols[i % cols.length] });
+        add({ x: x + rnd(-5, 5), y: y + rnd(-4, 2), vx: rnd(-4, 4), vy: -rnd(3.5, 8.0), sway: 0.16, life: rnd(0.85, 1.35), color: cols[i % cols.length], lit: true });
       }
     },
     wisp(x, y, alpha = 0.48, layer = 'back') {
-      add({ x, y, vy: -2.6, sway: 0.06, life: 1.15, fadeIn: 0.20, color: '#FFF8F0', alpha, layer });
+      add({ x, y, vy: -2.6, sway: 0.06, life: 1.15, fadeIn: 0.20, color: '#FFF8F0', alpha, layer, lit: true });
     },
     pick,
   };

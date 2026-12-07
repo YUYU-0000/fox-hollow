@@ -39,7 +39,8 @@ window.Nest = {};
     'globe_0', 'globe_1', 'globe_2',
     'spore_0', 'spore_1',
     'needle_0', 'needle_1',
-    'jar_glow_0', 'jar_glow_1',
+    'tree_star0', 'tree_star1',
+    'gh_lit',
   ];
   const FOOD = [
     'cocoa_2', 'cocoa_1', 'cocoa_0',

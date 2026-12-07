@@ -183,10 +183,12 @@
       }
     }
 
+    const litJug = Nest.light.lit(jugCv, jx + 4, jy + 3, 1);
     ctx.save();
+    ctx.globalAlpha = pa;
     if (flip) { ctx.translate(jx + 8, jy); ctx.scale(-1, 1); }
     else ctx.translate(jx, jy);
-    Nest.light.draw(ctx, jugCv, 0, 0, 1, pa);
+    ctx.drawImage(litJug, 0, 0);
     ctx.restore();
   }
 

@@ -10,7 +10,6 @@
     dusk:  [0.80, 0.78, 0.88],
     night: [0.36, 0.39, 0.56],
   };
-  const GH_GLOW = { day: 0, dusk: 0.48, night: 1 };
   const WARM_RIM = '#FFCE86';
 
   function ambFor(time, litK, openK) {
@@ -31,7 +30,7 @@
     const sA = ambFor(a, litK, openK), sB = ambFor(b, litK, openK);
     const amb = a === b ? sA.amb : sA.amb.map((v, i) => v + (sB.amb[i] - v) * k);
     const ambOpen = a === b ? sA.ambOpen : sA.ambOpen.map((v, i) => v + (sB.ambOpen[i] - v) * k);
-    const gg = GH_GLOW[a] + (GH_GLOW[b] - GH_GLOW[a]) * k;
+    const gg = R.ghGlow();
 
     const d1 = Math.hypot(x - 37, (y - 77) * 1.15);
     const d2 = Math.hypot(x - 10, (y - 78) * 1.15);
@@ -41,7 +40,7 @@
     const ds = Math.hypot(x - 101, y - 11);
 
     const kmB = Math.max(0, 1 - dm / 54) ** 1.5 * 0.58;
-    const kmD = Math.max(0, 1 - dm / 26) ** 1.5 * 0.24;
+    const kmD = Math.max(0, 1 - dm / 22) ** 1.5 * 0.14;
     const km = kmD + (kmB - kmD) * mushK;
     const kg = Math.max(0, 1 - dg / 21) ** 1.45 * 0.46 * gg;
     const kt = Math.max(0, 1 - dt / 34) ** 1.4 * 0.26 * treeK;
@@ -51,7 +50,7 @@
     let lift = 0;
     if (ambOpen[0] < 1) {
       const lmB = Math.max(0, 1 - dm / 66) ** 0.9;
-      const lmD = Math.max(0, 1 - dm / 30) ** 0.9 * 0.38;
+      const lmD = Math.max(0, 1 - dm / 26) ** 0.9 * 0.22;
       const lm = lmD + (lmB - lmD) * mushK;
       const lt = (Math.max(0, 1 - dt / 30) * 0.30 + ks) * treeK;
       const lg = Math.max(0, 1 - dg / 24) ** 1.05 * 0.55 * gg;

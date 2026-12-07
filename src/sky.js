@@ -267,9 +267,13 @@
     }
 
     // 窗棂与霜花层。
-    if (Nest.light) bctx.drawImage(Nest.light.lit(Nest.img.sky_bars, GX0 + 15, GY0 + 15), 0, 0);
-    else bctx.drawImage(Nest.img.sky_bars, 0, 0);
-    bctx.drawImage(Nest.img.sky_frost, 0, 0);
+    if (Nest.light) {
+      bctx.drawImage(Nest.light.lit(Nest.img.sky_bars, GX0 + 15, GY0 + 15), 0, 0);
+      bctx.drawImage(Nest.light.lit(Nest.img.sky_frost, GX0 + 15, GY0 + 15), 0, 0);
+    } else {
+      bctx.drawImage(Nest.img.sky_bars, 0, 0);
+      bctx.drawImage(Nest.img.sky_frost, 0, 0);
+    }
 
     // 窗格遮罩裁切。
     bctx.globalCompositeOperation = 'destination-in';

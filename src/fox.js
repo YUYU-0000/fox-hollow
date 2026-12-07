@@ -461,7 +461,7 @@
       const dh = Math.max(h - 3, Math.round(h * sy));
       const resized = dw !== w || dh !== h;
       const drawSrc = resized ? Nest.sprite.scale(base, dw, dh) : base;
-      const litIm = Nest.light.lit(drawSrc, ax, ay - 6, 0.38);
+      const litIm = Nest.light.lit(drawSrc, ax, ay - 6, 0.62);
 
       ctx.save();
       ctx.translate(Math.round(ax), Math.round(ay));

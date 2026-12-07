@@ -18,6 +18,7 @@
   Nest.on('meteor', () => fox.meteor());
   Nest.on('mush', (bright) => { fox.mushChanged(bright); if (bright) fox.lightChanged(0.9); });
   Nest.on('tree', (on) => { fox.treeChanged(); if (on) fox.lightChanged(0.4); });
+  Nest.on('gingerbread', () => fox.ghChanged());
   Nest.on('curtain', (curt) => { fox.curtainChanged(curt); if (curt === 'open' && Nest.room.daylight()) fox.lightChanged(0.7); });
   Nest.on('globe', () => fox.globeShaken());
   Nest.on('thud', (x) => fox.heardThud(x));

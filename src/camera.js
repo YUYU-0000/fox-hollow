@@ -94,7 +94,7 @@
       const alpha = easeOut(Math.min(1, t / 0.16)) * easeOut(Math.min(1, (dur - t) / 0.38));
       const py = clamp(Math.round(y - 2 - slide * 4.5), 3, 82);
       const px = clamp(x + 2, 4, 112);
-      Nest.light.draw(ctx, Nest.img.polaroid, px, py, 0.45, alpha);
+      Nest.light.draw(ctx, Nest.img.polaroid, px, py, 0.90, alpha);
     }
   }
 
