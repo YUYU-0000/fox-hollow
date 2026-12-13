@@ -387,7 +387,7 @@
       list.push({
         y: gy - 0.5,
         behindCurtain: c.rest ? behind : under.isWinSill,
-        draw: (ctx) => { P.drawShadow(ctx, c.x, 3, gy, Math.max(0, gy - (c.y + 1)), 0.24); },
+        draw: (ctx) => { P.drawShadow(ctx, c.x, 3, gy, Math.max(0, gy - (c.y + 1)), 0.24 * Math.max(0, c.fade)); },
       });
       list.push({
         y: c.state === 'held' ? 999 : c.rest ? c.y + 1.05 : 998,

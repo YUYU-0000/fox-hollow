@@ -23,7 +23,7 @@
 
   function startPlateRefill(plate, onSave) {
     if (plate.cookies >= 3 || plateRefill || plate.state !== 'rest') return false;
-    plateRefill = { t: 0, dropped: false, from: plate.cookies };
+    plateRefill = { t: 0, from: plate.cookies, need: 3 - plate.cookies, added: 0 };
     if (onSave) onSave();
     return true;
   }
@@ -61,22 +61,24 @@
   function update(dt, plate, mug, onSave) {
     if (plateRefill) {
       plateRefill.t += dt;
-      if (plateRefill.t < 0.34) {
-        const p = plateRefill.t / 0.34;
-        plate.ox = Math.sin(p * Math.PI * 4) * (1 - p) * 1.1;
+      if (plateRefill.t < 0.28) {
+        const p = plateRefill.t / 0.28;
+        plate.ox = Math.sin(p * Math.PI * 3) * (1 - p) * 0.9;
       } else {
         plate.ox = 0;
       }
-      if (!plateRefill.dropped && plateRefill.t >= 0.48) {
-        plateRefill.dropped = true;
-        plate.cookies = 3;
-        plate.hop = 0.09;
+      // 缺几块就逐块错峰落入盘中，避免 1 块落下突然变成 3 块。
+      const nextLandAt = 0.22 + plateRefill.added * 0.16 + 0.22;
+      if (plateRefill.added < plateRefill.need && plateRefill.t >= nextLandAt) {
+        plateRefill.added++;
+        plate.cookies = Math.min(3, plateRefill.from + plateRefill.added);
+        plate.hop = 0.08;
         const layer = Nest.prop.onWinSill(plate) ? 'sill' : plate.bottom() >= Nest.room.BOUNDS.floorMin - 2 ? 'front' : 'back';
-        Nest.fx.wisp(plate.x + 1.5, plate.y - 1, 0.50, layer);
-        Nest.fx.wisp(plate.x + 3.5, plate.y - 1, 0.46, layer);
+        Nest.fx.wisp(plate.x + 1.5 + (plateRefill.added % 2) * 2, plate.y - 1, 0.44, layer);
         if (onSave) onSave();
       }
-      if (plateRefill.t >= 0.86) {
+      const totalDur = 0.22 + plateRefill.need * 0.16 + 0.36;
+      if (plateRefill.t >= totalDur) {
         plate.ox = 0;
         plate.cookies = 3;
         plateRefill = null;
@@ -127,13 +129,19 @@
     Nest.light.draw(ctx, mugCv, Math.round(mug.x + mug.ox), Math.round(mug.y + mug.oy));
   }
 
-  // 绘制落盘补饼干的淡入下落。
+  // 绘制落盘补饼干的逐块淡入下落。
   function drawPlateExtra(ctx, plate) {
-    if (!plateRefill || plateRefill.dropped || plateRefill.t < 0.24) return;
-    const p = Math.min(1, (plateRefill.t - 0.24) / 0.24);
-    const ry = lerp(plate.y - 5, plate.y - 0.6, p * p);
-    const alpha = easeOut(p / 0.35);
-    Nest.light.draw(ctx, Nest.img.cookie_one, Math.round(plate.x + 1.5), Math.round(ry), 1, alpha);
+    if (!plateRefill) return;
+    const offsets = [0.8, 2.3, 1.5];
+    for (let k = plateRefill.added; k < plateRefill.need; k++) {
+      const t0 = 0.22 + k * 0.16;
+      if (plateRefill.t < t0 || plateRefill.t >= t0 + 0.22) continue;
+      const p = (plateRefill.t - t0) / 0.22;
+      const ry = lerp(plate.y - 5.5, plate.y - 0.6, p * p);
+      const alpha = easeOut(p / 0.32);
+      const ox = offsets[(plateRefill.from + k) % offsets.length];
+      Nest.light.draw(ctx, Nest.img.cookie_one, Math.round(plate.x + ox), Math.round(ry), 1, alpha);
+    }
   }
 
   // 绘制玻璃可可壶与倒可可水流。

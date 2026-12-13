@@ -126,7 +126,13 @@
       const iy = Math.round(box.y - im.height * (0.4 + 0.6 * ease) - hover);
       const alpha = vis * (kind === 'ghost' ? 0.82 : 1);
       const strength = SELF_LIT.includes(kind) ? 0.30 : (kind === 'ghost' ? 0.80 : 1);
+      // 裁切在盒口上沿，避免彩蛋弹出/收回时穿出礼盒正面。
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, 120, box.y + 1);
+      ctx.clip();
       Nest.light.draw(ctx, im, ix, iy, strength, alpha);
+      ctx.restore();
     }
   }
 

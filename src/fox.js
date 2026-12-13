@@ -353,9 +353,9 @@
       Nest.fx.dizzy(() => this.dizzyAnchor(), this.dizzyT);
     }
 
-    makeWoozy(sec = 2.6) {
+    showGroggyLoad(sec = 2.8) {
       if (this.dizzyT > 0.15) return;
-      Nest.fx.woozy(() => this.dizzyAnchor(), sec);
+      Nest.fx.loading(() => this.head(), sec);
     }
 
     // 惯性拎起与单摆物理。
@@ -386,7 +386,7 @@
       this.spinIdle = 0;
       this.heldFxT = 0.25;
       this.heldKind = Nest.forced('heldKind', () => (sleepyLift ? 'doze' : Nest.pick(HELD_POOL)));
-      Nest.fx.clear('woozy');
+      Nest.fx.clear('groggy');
       if (this.dizzyT > 0.2) {
         Nest.fx.dizzy(() => this.dizzyAnchor(), this.dizzyT);
       } else {
@@ -713,7 +713,7 @@
 
     drawBody(ctx) {
       if (this.state === 'held') return this.drawHeldBody(ctx);
-      const woozyBob = this.state === 'idle' && this.woozy && this.woozy() ? Math.sin(Nest.clock * 2.8) * 0.035 : 0;
+      const woozyBob = this.state === 'idle' && this.woozy && this.woozy() ? Math.sin(Nest.clock * 2.2) * 0.032 : 0;
       const sq = clamp(this.sq + woozyBob, -0.18, 0.22);
       let sx = 1 + sq * 0.58, sy = 1 - sq * 0.66;
       if (this.state === 'hop') {

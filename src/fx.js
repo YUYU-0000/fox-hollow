@@ -72,11 +72,12 @@
 
   function alphaOf(p) {
     const r = p.age / Math.max(0.001, p.life);
-    let a = p.orbit
-      ? (r > 0.75 ? Math.max(0, (1 - r) / 0.25) : 1)
-      : p.glyph ? Math.max(0, 1 - r)
+    let a = (p.orbit || p.loading)
+      ? (r > 0.78 ? Math.max(0, (1 - r) / 0.22) : 1)
+      : p.glyph ? (r > 0.50 ? Math.max(0, (1 - r) / 0.50) : 1)
       : (r > 0.65 ? Math.max(0, (1 - r) / 0.35) : 1);
-    if (p.fadeIn && r < p.fadeIn) a *= r / p.fadeIn;
+    const fi = p.fadeIn != null ? p.fadeIn : (p.glyph && !p.orbit ? 0.08 : 0);
+    if (fi && r < fi) a *= r / fi;
     return a * p.alpha;
   }
 
@@ -86,7 +87,17 @@
       const a = alphaOf(p);
       if (a <= 0.01) continue;
       ctx.globalAlpha = a;
-      if (p.glyph) {
+      if (p.loading) {
+        // 刚醒来“脑袋加载中”逐点闪烁省略号（. -> .. -> ...）。
+        const cycle = (p.age % 1.65) / 1.65;
+        const n = cycle < 0.22 ? 1 : cycle < 0.44 ? 2 : cycle < 0.78 ? 3 : 0;
+        const bx = Math.round(p.x - 2), by = Math.round(p.y);
+        ctx.fillStyle = p.color || '#F4EEE2';
+        for (let i = 0; i < n; i++) {
+          const lift = i === n - 1 && cycle < 0.60 ? -1 : 0;
+          ctx.fillRect(bx + i * 2, by + lift, 1, 1);
+        }
+      } else if (p.glyph) {
         const g = GLYPHS[p.glyph];
         if (g) {
           ctx.fillStyle = p.color || g[1];
@@ -138,7 +149,7 @@
       add({ x, y, vx: face * 2.5, vy: -2.2, sway: 0.06, life: 0.85, fadeIn: 0.2, color: '#ECF4FC', alpha: 0.60, lit: true });
     },
     dizzy(at, dur = 1.6) {
-      Nest.fx.clear('woozy');
+      Nest.fx.clear('groggy');
       const live = list.filter((p) => p.tag === 'dizzy');
       if (live.length === 3) {
         for (const p of live) {
@@ -156,25 +167,18 @@
         });
       }
     },
-    woozy(at, dur = 2.6) {
+    loading(at, dur = 2.8) {
       if (list.some((p) => p.tag === 'dizzy')) return;
-      const live = list.filter((p) => p.tag === 'woozy');
-      if (live.length === 3) {
-        for (const p of live) {
-          p.orbit.at = at;
-          p.life = Math.max(p.life, p.age + dur);
-        }
+      const live = list.find((p) => p.tag === 'groggy');
+      if (live) {
+        live.anchor = at;
+        live.life = Math.max(live.life, live.age + dur);
         return;
       }
-      Nest.fx.clear('woozy');
-      const cols = ['#FFF4C4', '#DCE8FF', '#FFE29E'];
-      for (let k = 0; k < 3; k++) {
-        add({
-          x: 0, y: 0, life: dur, glyph: 'star', color: cols[k], tag: 'woozy',
-          alpha: 0.88, fadeIn: 0.16,
-          orbit: { at, a0: (k * Math.PI * 2) / 3, r: 4.0, speed: 3.1 },
-        });
-      }
+      add({
+        anchor: at, ox: 0, oy: 0, x: 0, y: 0, life: dur,
+        loading: true, tag: 'groggy', color: '#F4EEE2', alpha: 0.94, fadeIn: 0.12,
+      });
     },
     clear(tag) {
       for (let i = list.length - 1; i >= 0; i--) if (list[i].tag === tag) list.splice(i, 1);

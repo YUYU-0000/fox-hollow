@@ -97,14 +97,20 @@
       ctx.globalAlpha = 1;
     }
 
-    // 拍照弹出的相片。
+    // 拍照弹出的相片（从机身顶部出片口滑出，不压镜头正面）。
     if (photo) {
       const { t, dur } = photo;
-      const slide = easeOut(Math.min(1, t / 0.32));
-      const alpha = easeOut(Math.min(1, t / 0.16)) * easeOut(Math.min(1, (dur - t) / 0.38));
-      const py = clamp(Math.round(y - 2 - slide * 4.5), 3, 82);
+      const slide = easeOut(Math.min(1, t / 0.36));
+      const alpha = easeOut(Math.min(1, (dur - t) / 0.42));
+      const slotY = y + 1;
+      const py = clamp(Math.round(slotY - slide * 7.5), 3, 82);
       const px = clamp(x + 2, 4, 112);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, 120, slotY);
+      ctx.clip();
       Nest.light.draw(ctx, Nest.img.polaroid, px, py, 0.90, alpha);
+      ctx.restore();
     }
   }
 

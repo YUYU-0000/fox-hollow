@@ -67,9 +67,12 @@
     const behind = all.filter((d) => d.behindCurtain).sort((a, b) => a.y - b.y);
     const front = all.filter((d) => !d.behindCurtain).sort((a, b) => a.y - b.y);
 
-    for (const d of behind) d.draw(ctx);
-    Nest.fx.draw(ctx, 'sill');
-    if (behind.length || Nest.fx.has('sill')) Nest.room.drawCurtainFront(ctx);
+    if (behind.length || Nest.fx.has('sill')) {
+      Nest.room.drawBehindCurtain(ctx, (bctx) => {
+        for (const d of behind) d.draw(bctx);
+        Nest.fx.draw(bctx, 'sill');
+      });
+    }
 
     Nest.fx.draw(ctx, 'back');
     Nest.ambient.drawWindow(ctx);
