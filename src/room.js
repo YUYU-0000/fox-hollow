@@ -128,6 +128,7 @@
   const sctx = sillBuf.getContext('2d');
   sctx.imageSmoothingEnabled = false;
   let hasPrev = false;
+  let prevOpen = initCurt === 'open' ? 1 : 0;
 
   // 窗帘区域像素遮罩（对应 art/room.py 的横杆、松枝、开合帘面与流苏）。
   const CX = 3, CY = 3, CW = 44, CH = 45;
@@ -203,14 +204,17 @@
   }
 
   function snapshot(before) {
-    if (!Nest.img[imgName(room.blend.a, before)]) { hasPrev = false; return; }
+    const beforeOpen = before.curt === 'open' ? 1 : 0;
+    if (!Nest.img[imgName(room.blend.a, before)]) { hasPrev = false; prevOpen = beforeOpen; return; }
     if (room.fade < 1 && hasPrev) {
       drawBase(nctx, before);
       pctx.globalAlpha = room.fade;
       pctx.drawImage(nextBuf, 0, 0);
       pctx.globalAlpha = 1;
+      prevOpen += (beforeOpen - prevOpen) * room.fade;
     } else {
       drawBase(pctx, before);
+      prevOpen = beforeOpen;
     }
     hasPrev = true;
   }
@@ -340,17 +344,21 @@
     }
   };
 
-  // 窗台物品可见度曲线：关帘时先随窗帘收暗而提前隐去，开帘时待窗帘明显打开后再自然浮现，避免半透明透视。
-  room.sillAlpha = () => {
-    if (room.openK <= 0.45) return 0;
-    if (room.openK >= 0.999) return 1;
-    return Nest.easeIO((room.openK - 0.45) / 0.55);
-  };
+  // 当前画面中开帘底图所占的精确权重（与 room.draw 的双缓冲渐变严格同步，连点反向也严丝合缝）。
+  function openVis() {
+    const target = room.curt === 'open' ? 1 : 0;
+    if (room.fade < 1 && hasPrev) return prevOpen + (target - prevOpen) * room.fade;
+    return target;
+  }
 
-  // 将窗台上的物品与特效先画到离屏缓冲，裁掉开帘两侧帘布压住的区域后，再按窗帘开合度统一淡入淡出。
+  room.sillAlpha = () => openVis();
+
+  // 方案一（原生同层融合）：将窗台物品先以 100% 实色画入离屏缓冲、裁掉两侧开帘帘布压住的区域，
+  // 再按 (1 - openVis) 在物品像素上混入关帘底图并以 100% alpha 绘出；
+  // 数学上等价于把物品直接画在开帘窗景里再与关帘渐变，和窗台自带水晶球/雪景完全同频，零透视零凭空蒸发。
   room.drawBehindCurtain = (ctx, drawFn) => {
-    const a = room.sillAlpha();
-    if (a <= 0.01) return;
+    const vis = openVis();
+    if (vis <= 0.005) return;
     sctx.globalCompositeOperation = 'source-over';
     sctx.globalAlpha = 1;
     sctx.clearRect(0, 0, 120, 90);
@@ -358,9 +366,9 @@
     // 左右开帘帘布始终盖在窗台摆件边缘之上。
     sctx.globalCompositeOperation = 'destination-out';
     sctx.drawImage(openCurtMask, CX, CY);
-    // 仅在窗台物品自身像素上混入正在合拢的帘布色，避免重复压暗窗外背景。
-    const closedAlpha = 1 - room.openK;
-    if (closedAlpha > 0.01) {
+    // 仅在窗台物品自身像素上按关帘进度混入关帘颜色，避免透出背后雪景或重复压暗窗外背景。
+    const closedAlpha = 1 - vis;
+    if (closedAlpha > 0.005) {
       drawBase(ccctx, { treeOn: room.treeOn, curt: 'closed', mushBright: room.mushBright });
       sctx.globalCompositeOperation = 'source-atop';
       sctx.globalAlpha = closedAlpha;
@@ -368,15 +376,12 @@
       sctx.globalAlpha = 1;
     }
     sctx.globalCompositeOperation = 'source-over';
-    const prev = ctx.globalAlpha;
-    ctx.globalAlpha = prev * a;
     ctx.drawImage(sillBuf, 0, 0);
-    ctx.globalAlpha = prev;
   };
 
   // 兼容直接调用前景窗帘遮罩。
   room.drawCurtainFront = (ctx) => {
-    const closedAlpha = 1 - room.openK;
+    const closedAlpha = 1 - openVis();
     if (closedAlpha >= 0.99) {
       blitCurtainMask(ctx, roomBuf, closedFullMask, 1);
       return;
