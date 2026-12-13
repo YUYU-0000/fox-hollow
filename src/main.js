@@ -57,21 +57,26 @@
 
   function render() {
     Nest.room.draw(ctx);
+
+    const all = [
+      ...Nest.food.drawables(),
+      ...Nest.book.drawables(),
+      ...Nest.camera.drawables(),
+      ...fox.drawables(),
+    ];
+    const behind = all.filter((d) => d.behindCurtain).sort((a, b) => a.y - b.y);
+    const front = all.filter((d) => !d.behindCurtain).sort((a, b) => a.y - b.y);
+
+    for (const d of behind) d.draw(ctx);
+    Nest.fx.draw(ctx, 'sill');
+    if (behind.length || Nest.fx.has('sill')) Nest.room.drawCurtainFront(ctx);
+
     Nest.fx.draw(ctx, 'back');
     Nest.ambient.drawWindow(ctx);
     Nest.gifts.draw(ctx);
 
-    const fy = fox.state === 'held' ? 1000 : fox.state === 'fall' ? 998 : fox.y;
-    const drawables = [
-      ...Nest.food.drawables(),
-      ...Nest.book.drawables(),
-      ...Nest.camera.drawables(),
-      { y: fy, draw: (c) => fox.draw(c) },
-    ];
-    drawables.sort((a, b) => a.y - b.y);
-    for (const d of drawables) d.draw(ctx);
+    for (const d of front) d.draw(ctx);
 
-    Nest.camera.drawOverlay(ctx);
     Nest.food.drawCarry(ctx);
     Nest.fx.draw(ctx, 'front');
     Nest.room.drawGlow(ctx);

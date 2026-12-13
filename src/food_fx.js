@@ -8,6 +8,7 @@
 
   const isPlateBusy = () => !!plateRefill;
   const isMugBusy = () => !!mugFill;
+  const hasScoops = () => scoops.length > 0;
   const mugProgress = () => (mugFill && mugFill.t > 0.22 ? easeIO((mugFill.t - 0.22) / 0.78) : 0);
 
   // 离屏合成玻璃壶动态液面。
@@ -70,7 +71,7 @@
         plateRefill.dropped = true;
         plate.cookies = 3;
         plate.hop = 0.09;
-        const layer = plate.bottom() >= Nest.room.BOUNDS.floorMin - 2 ? 'front' : 'back';
+        const layer = Nest.prop.onWinSill(plate) ? 'sill' : plate.bottom() >= Nest.room.BOUNDS.floorMin - 2 ? 'front' : 'back';
         Nest.fx.wisp(plate.x + 1.5, plate.y - 1, 0.50, layer);
         Nest.fx.wisp(plate.x + 3.5, plate.y - 1, 0.46, layer);
         if (onSave) onSave();
@@ -88,7 +89,7 @@
       if (mugFill.t >= 1.48) {
         mug.level = 2;
         mug.hop = 0.09;
-        const layer = mug.bottom() >= Nest.room.BOUNDS.floorMin - 2 ? 'front' : 'back';
+        const layer = Nest.prop.onWinSill(mug) ? 'sill' : mug.bottom() >= Nest.room.BOUNDS.floorMin - 2 ? 'front' : 'back';
         Nest.fx.wisp(mug.x + 2, mug.y - 1, 0.55, layer);
         mugFill = null;
         if (onSave) onSave();
@@ -198,16 +199,20 @@
     ctx.restore();
   }
 
-  function drawOverlay(ctx, mug) {
-    drawJug(ctx, mug);
+  function drawScoops(ctx) {
     for (const s of scoops) {
       Nest.light.draw(ctx, Nest.img.cookie_one, Math.round(s.x - 1.5), Math.round(s.y - 1.5));
     }
   }
 
+  function drawOverlay(ctx, mug) {
+    drawJug(ctx, mug);
+    drawScoops(ctx);
+  }
+
   Nest.foodFx = {
-    isPlateBusy, isMugBusy,
+    isPlateBusy, isMugBusy, hasScoops,
     startPlateRefill, cancelPlate, startMugRefill, cancelMug,
-    scoopToPaws, cancelScoops, update, drawMug, drawPlateExtra, drawOverlay,
+    scoopToPaws, cancelScoops, update, drawMug, drawPlateExtra, drawJug, drawScoops, drawOverlay,
   };
 })();

@@ -103,8 +103,12 @@
 
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
+  function has(layer = 'front') {
+    return list.some((p) => p.layer === layer);
+  }
+
   Nest.fx = {
-    add, update, draw,
+    add, update, draw, has,
     dust(x, y, n = 3) {
       for (let i = 0; i < n; i++) {
         const side = i % 2 ? 1 : -1;
@@ -134,6 +138,7 @@
       add({ x, y, vx: face * 2.5, vy: -2.2, sway: 0.06, life: 0.85, fadeIn: 0.2, color: '#ECF4FC', alpha: 0.60, lit: true });
     },
     dizzy(at, dur = 1.6) {
+      Nest.fx.clear('woozy');
       const live = list.filter((p) => p.tag === 'dizzy');
       if (live.length === 3) {
         for (const p of live) {
@@ -148,6 +153,26 @@
         add({
           x: 0, y: 0, life: dur, glyph: 'star', color: cols[k], tag: 'dizzy',
           orbit: { at, a0: (k * Math.PI * 2) / 3, r: 4.5, speed: 5.2 },
+        });
+      }
+    },
+    woozy(at, dur = 2.6) {
+      if (list.some((p) => p.tag === 'dizzy')) return;
+      const live = list.filter((p) => p.tag === 'woozy');
+      if (live.length === 3) {
+        for (const p of live) {
+          p.orbit.at = at;
+          p.life = Math.max(p.life, p.age + dur);
+        }
+        return;
+      }
+      Nest.fx.clear('woozy');
+      const cols = ['#FFF4C4', '#DCE8FF', '#FFE29E'];
+      for (let k = 0; k < 3; k++) {
+        add({
+          x: 0, y: 0, life: dur, glyph: 'star', color: cols[k], tag: 'woozy',
+          alpha: 0.88, fadeIn: 0.16,
+          orbit: { at, a0: (k * Math.PI * 2) / 3, r: 4.0, speed: 3.1 },
         });
       }
     },

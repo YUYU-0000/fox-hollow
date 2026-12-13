@@ -60,16 +60,19 @@
   }
 
   function drawables() {
-    return [{
-      y: P.layerY(item),
-      draw(ctx) {
-        P.drawGroundedShadow(ctx, item, item.open ? 8 : 7, onFloor());
-        const key = item.open ? 'book_open' : 'book_closed';
-        const dx = item.open ? -0.5 : 0;
-        const dy = item.hop > 0.04 ? -1 : 0;
-        Nest.light.draw(ctx, Nest.img[key], Math.round(item.x + item.ox + dx), Math.round(item.y + item.oy + dy));
+    return [
+      P.shadowDrawable(item, item.open ? 8 : 7, onFloor()),
+      {
+        y: P.layerY(item),
+        behindCurtain: P.onWinSill(item),
+        draw(ctx) {
+          const key = item.open ? 'book_open' : 'book_closed';
+          const dx = item.open ? -0.5 : 0;
+          const dy = item.hop > 0.04 ? -1 : 0;
+          Nest.light.draw(ctx, Nest.img[key], Math.round(item.x + item.ox + dx), Math.round(item.y + item.oy + dy));
+        },
       },
-    }];
+    ];
   }
 
   Nest.book = { item, handle, onFloor, ready, openBook, closeBook, update, drawables };

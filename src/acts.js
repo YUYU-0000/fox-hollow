@@ -224,12 +224,12 @@
     }
 
     curtainChanged(curt) {
-      if (this.sleepBusy()) return;
       if (curt === 'closed' && this.onHighSpot() && !['held', 'fall'].includes(this.state)) {
         this.interrupt();
         this.emote('question');
         return this.ensureFloor(() => this.idle(0.4));
       }
+      if (this.sleepBusy()) return;
       if (curt === 'closed' && this.watching && this.state === 'act') {
         this.interrupt();
         return this.play([{ img: 'sit_2', d: 0.5, sq: 1.0, fn: () => this.emote('dots') }, { img: 'sit_0', d: 0.2 }]);

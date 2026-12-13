@@ -57,13 +57,23 @@
   }
 
   function drawables() {
-    return [{
-      y: P.layerY(item),
-      draw(ctx) {
-        P.drawGroundedShadow(ctx, item, 7, onFloor());
-        P.drawSprite(ctx, Nest.img.camera, item);
+    const behind = P.onWinSill(item);
+    const list = [
+      P.shadowDrawable(item, 7, onFloor()),
+      {
+        y: P.layerY(item),
+        behindCurtain: behind,
+        draw(ctx) { P.drawSprite(ctx, Nest.img.camera, item); },
       },
-    }];
+    ];
+    if (flashT > 0 || photo) {
+      list.push({
+        y: P.layerY(item) + 0.1,
+        behindCurtain: behind,
+        draw(ctx) { drawOverlay(ctx); },
+      });
+    }
+    return list;
   }
 
   function drawOverlay(ctx) {

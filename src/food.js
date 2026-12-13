@@ -25,11 +25,11 @@
 
   const clampCookieX = (x) => clamp(x, B.wallL + 1, B.wallR - 2);
   function landingY(x, y) {
-    for (const s of P.surfaces()) {
+    for (const s of P.surfaces(false)) {
       if (x >= s.x0 && x <= s.x1 && y <= s.top + 1) return s.top - 1;
     }
     if (P.onRugX(x) && y <= RUG.y) return RUG.y - 1;
-    return Math.min(B.floorMax - 1, P.floorAt(x, y));
+    return Math.min(B.floorMax - 1, P.floorAt(x, y, 1.5));
   }
 
   function makeCookie(x, y, vx = 0, vy = 0, rest = false) {
@@ -67,9 +67,10 @@
     [plate.x, plate.y, plate.cookies] = saved.plate;
     for (const it of items) P.clampSaved(it);
     for (const [x, y] of (saved.floor || []).slice(-MAX_FLOOR)) {
-      const cx = clampCookieX(x);
-      const elev = P.surfaceYAt(cx, y + 1);
-      const cy = elev != null ? elev - 1 : clamp(y, P.floorMinAt(cx), B.floorMax - 1);
+      const cx0 = clampCookieX(x);
+      const elev = P.surfaceYAt(cx0, y + 1, true);
+      const cx = elev === B.winSill.top ? clamp(cx0, B.winSill.x0, B.winSill.x1) : cx0;
+      const cy = elev != null ? elev - 1 : clamp(y, P.floorMinAt(cx, 1.5), B.floorMax - 1);
       floor.push(makeCookie(cx, cy, 0, 0, true));
     }
     food.refillDay = saved.refillDay || 0;
@@ -162,8 +163,8 @@
     },
   }));
 
-  food.cookieHandles = () => floor.filter((c) => !c.fading && c.state !== 'held').map((c) => {
-    const valid = () => floor.includes(c) && !c.fading && c.state !== 'held';
+  food.cookieHandles = () => floor.filter((c) => !c.fading && c.state !== 'held' && !P.behindClosedCurtain(c)).map((c) => {
+    const valid = () => floor.includes(c) && !c.fading && c.state !== 'held' && !P.behindClosedCurtain(c);
     return {
       item: c,
       valid,
@@ -243,7 +244,7 @@
       }
 
       const onRug = P.onRugX(cx) && before <= RUG.y + 1.5 && (it.floorY || B.floorDef) <= RUG.y + 1.5;
-      const floorY = onRug ? RUG.y : Math.max(it.floorY || B.floorDef, P.floorMinAt(cx));
+      const floorY = onRug ? RUG.y : Math.max(it.floorY || B.floorDef, P.floorMinAt(cx, it.w / 2));
       if (it.vy > 0 && it.bottom() >= floorY) {
         const hitVy = it.vy;
         it.y = floorY - it.h;
@@ -264,7 +265,7 @@
       steamT -= dt;
       if (steamT <= 0) {
         steamT = mug.level === 2 ? rnd(0.65, 1.0) : rnd(1.0, 1.45);
-        const layer = food.onFloor(mug) ? 'front' : 'back';
+        const layer = P.onWinSill(mug) ? 'sill' : food.onFloor(mug) ? 'front' : 'back';
         Nest.fx.wisp(mug.x + 1.5 + rnd(-0.6, 0.6), mug.y - 1, mug.level === 2 ? 0.48 : 0.30, layer);
       }
     }
@@ -309,12 +310,12 @@
 
       let surfTop = null;
       if (c.vy > 0) {
-        for (const s of P.surfaces()) {
+        for (const s of P.surfaces(false)) {
           if (c.x >= s.x0 && c.x <= s.x1 && beforeY <= s.top + 2 && c.y >= s.top - 1) { surfTop = s.top; break; }
         }
       }
       const onRug = surfTop == null && P.onRugX(c.x) && beforeY <= RUG.y + 0.5 && c.at <= RUG.y;
-      const targetY = surfTop != null ? surfTop - 1 : (onRug ? RUG.y - 1 : Math.min(B.floorMax - 1, P.floorAt(c.x, Math.max(c.at, c.y))));
+      const targetY = surfTop != null ? surfTop - 1 : (onRug ? RUG.y - 1 : Math.min(B.floorMax - 1, P.floorAt(c.x, Math.max(c.at, c.y), 1.5)));
       if (c.vy > 0 && c.y >= targetY) {
         const hitVy = c.vy;
         c.y = targetY;
@@ -355,36 +356,55 @@
 
   food.drawables = () => {
     const list = [];
+    const plateBehind = P.onWinSill(plate);
+    const mugBehind = P.onWinSill(mug);
+    list.push(P.shadowDrawable(plate, 5, food.onFloor(plate)));
     list.push({
       y: P.layerY(plate),
+      behindCurtain: plateBehind,
       draw: (ctx) => {
-        P.drawGroundedShadow(ctx, plate, 5, food.onFloor(plate));
         P.drawSprite(ctx, Nest.img[`plate_${plate.cookies}`], plate);
         FX.drawPlateExtra(ctx, plate);
       },
     });
+    list.push(P.shadowDrawable(mug, 4, food.onFloor(mug)));
     list.push({
       y: P.layerY(mug),
-      draw: (ctx) => {
-        P.drawGroundedShadow(ctx, mug, 4, food.onFloor(mug));
-        FX.drawMug(ctx, mug);
-      },
+      behindCurtain: mugBehind,
+      draw: (ctx) => { FX.drawMug(ctx, mug); },
     });
-    for (const c of floor) {
+    if (FX.isMugBusy()) {
       list.push({
-        y: c.state === 'held' ? 999 : c.rest ? c.y + 2 : 998,
+        y: P.layerY(mug) + 0.1,
+        behindCurtain: mugBehind,
+        draw: (ctx) => { FX.drawJug(ctx, mug); },
+      });
+    }
+    for (const c of floor) {
+      const under = c.rest ? null : P.shadowFloorAt(c.x, c.y + 1, 1.5);
+      const gy = c.rest ? c.y + 1 : Math.max(c.y + 1, under.y);
+      const behind = P.onWinSill(c);
+      list.push({
+        y: gy - 0.5,
+        behindCurtain: c.rest ? behind : under.isWinSill,
+        draw: (ctx) => { P.drawShadow(ctx, c.x, 3, gy, Math.max(0, gy - (c.y + 1)), 0.24); },
+      });
+      list.push({
+        y: c.state === 'held' ? 999 : c.rest ? c.y + 1.05 : 998,
+        behindCurtain: behind,
         draw: (ctx) => {
-          const gy = c.rest ? c.y + 1 : Math.max(c.y + 1, landingY(c.x, c.y) + 1);
-          P.drawShadow(ctx, c.x, 3, gy, Math.max(0, gy - (c.y + 1)), 0.24);
           Nest.light.draw(ctx, Nest.img.cookie_one, Math.round(c.x + c.ox) - 1, Math.round(c.y + c.oy) - 1, 1, Math.max(0, c.fade));
         },
       });
+    }
+    if (FX.hasScoops()) {
+      const sy = Nest.fox && Nest.fox.layerY ? Nest.fox.layerY() + 0.2 : 84.2;
+      list.push({ y: sy, behindCurtain: false, draw: (ctx) => FX.drawScoops(ctx) });
     }
     return list;
   };
 
   food.drawCarry = (ctx) => {
-    FX.drawOverlay(ctx, mug);
     if (food.carry) {
       Nest.light.draw(ctx, Nest.img.cookie_one, Math.round(food.carry.x) - 1, Math.round(food.carry.y) - 1);
     }

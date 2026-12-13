@@ -77,9 +77,21 @@
     guard(fn) { const task = this.task; return (...a) => { if (this.task === task) fn(...a); }; }
     asleep() { return this.state === 'sleep'; }
     onHighSpot() { return this.y < Y_BACK - 2; }
+    onWinSill() { return !['held', 'fall', 'jump'].includes(this.state) && this.y <= Nest.room.BOUNDS.winSill.top + 1; }
     inHollow() {
       const b = Nest.room.SPOT.bed;
       return !['held', 'fall', 'jump'].includes(this.state) && Math.hypot(this.x - b.x, this.y - b.y) < 11;
+    }
+
+    layerY() {
+      if (this.state === 'held') return 1000;
+      if (this.state === 'fall') return 998;
+      if (this.state === 'jump' && this.jump) {
+        const j = this.jump;
+        const k = this.t < j.crouch ? 0 : Math.min(1, (this.t - j.crouch) / j.dur);
+        return j.fy0 + (j.ty - j.fy0) * k;
+      }
+      return this.y;
     }
 
     idle(wait) {
@@ -341,8 +353,15 @@
       Nest.fx.dizzy(() => this.dizzyAnchor(), this.dizzyT);
     }
 
+    makeWoozy(sec = 2.6) {
+      if (this.dizzyT > 0.15) return;
+      Nest.fx.woozy(() => this.dizzyAnchor(), sec);
+    }
+
     // 惯性拎起与单摆物理。
     pickUp() {
+      const sleepyLift = this.sleeping() || this.goingToBed
+        || (this.woozy && this.woozy()) || (this.dozy && this.dozy());
       this.task++;
       this.lift = 0;
       this.jump = null;
@@ -366,7 +385,8 @@
       this.spinDist = 0;
       this.spinIdle = 0;
       this.heldFxT = 0.25;
-      this.heldKind = Nest.forced('heldKind', () => Nest.pick(HELD_POOL));
+      this.heldKind = Nest.forced('heldKind', () => (sleepyLift ? 'doze' : Nest.pick(HELD_POOL)));
+      Nest.fx.clear('woozy');
       if (this.dizzyT > 0.2) {
         Nest.fx.dizzy(() => this.dizzyAnchor(), this.dizzyT);
       } else {
@@ -474,7 +494,7 @@
       this.setState('fall');
       this.x = clamp(x + Math.sin(rad) * 5, X_MIN, X_MAX);
       this.y = yTop + 11.5;
-      const minY = this.x < Nest.room.BOUNDS.stumpX ? 82 : 76;
+      const minY = this.x < Nest.room.BOUNDS.stumpX + 3 ? 82 : 76;
       this.floor = clamp(Math.max(this.floor < Y_BACK ? 80 : this.floor, Math.round(this.y)), minY, Y_FRONT);
       this.vx = clamp(vx * 0.55 + this.angV * 0.16, -125, 125);
       this.vy = clamp(vy * 0.45 + this.lagVy * 0.5, -125, 125);
@@ -487,7 +507,7 @@
 
     landFloor() {
       const ax = this.state === 'held' ? this.heldPos().x : this.x;
-      const minY = ax < Nest.room.BOUNDS.stumpX ? 82 : 76;
+      const minY = ax < Nest.room.BOUNDS.stumpX + 3 ? 82 : 76;
       const prev = this.floor < Y_BACK ? 80 : this.floor;
       const base = this.state === 'held' ? Math.max(prev, Math.round(this.y + 12.5)) : prev;
       return clamp(base, minY, Y_FRONT);
@@ -524,6 +544,7 @@
       }
       this.vx = this.vy = 0;
       if (this.dizzyT > 0.15) {
+        if (this.consumeWakeLand) this.consumeWakeLand(true);
         const d = clamp(this.dizzyT, 1.0, 2.0);
         this.makeDizzy(d + 0.15);
         return this.play([
@@ -569,7 +590,11 @@
         case 'idle':
           this.wait -= dt;
           this.blinking = (this.blinking || 0) - dt;
-          if ((this.blinkAt -= dt) <= 0) { this.blinking = 0.14; this.blinkAt = rnd(1.5, 4.0); }
+          if ((this.blinkAt -= dt) <= 0) {
+            const dozy = this.dozy && this.dozy();
+            this.blinking = dozy ? 0.28 : 0.14;
+            this.blinkAt = dozy ? rnd(1.0, 2.2) : rnd(1.5, 4.0);
+          }
           if (this.wait <= 0) this.think();
           break;
         case 'hop': this.updateHop(dt); break;
@@ -647,6 +672,11 @@
     }
 
     drawHeld(ctx) {
+      this.drawShadow(ctx);
+      this.drawHeldBody(ctx);
+    }
+
+    drawHeldBody(ctx) {
       const cfg = HELD_CFG[this.heldKind] || HELD_CFG.normal;
       let pose = this.dizzyT > 0
         ? (Math.floor(this.t / 0.28) % 2 === 0 ? 'held_freeze_0' : 'held_freeze_1')
@@ -656,23 +686,35 @@
       const sx = (1 + sq * 0.62) * 0.96;
       const sy = (1 - sq * 0.72) * 1.04;
       const p = this.heldPos();
-      const ground = this.landFloor();
-      const up = Math.max(0, ground - (this.y + 13));
-      ctx.fillStyle = `rgba(0,0,0,${Math.max(0.06, 0.26 - up / 80)})`;
-      ctx.fillRect(Math.round(p.x - this.wig) - 4, Math.round(ground), 8, 1);
       this.drawSprite(ctx, pose, p.x, p.y, 0.22, sx, sy, this.face < 0);
     }
 
-    draw(ctx) {
-      if (this.state === 'held') return this.drawHeld(ctx);
-      if (this.state !== 'sleep') {
-        const ground = this.state === 'fall' ? this.landFloor() : this.floor;
-        const up = this.state === 'fall' ? Math.max(0, ground - this.y) : this.liftNow();
-        ctx.fillStyle = `rgba(0,0,0,${Math.max(0.06, 0.28 - up / 80)})`;
-        const half = Math.max(3, Math.round(5 - up / 22));
-        ctx.fillRect(Math.round(this.x) - half, Math.round(ground), half * 2, 1);
+    shadowGround() {
+      if (this.state === 'held' || this.state === 'fall') return this.landFloor();
+      return this.floor;
+    }
+
+    drawShadow(ctx) {
+      if (this.state === 'sleep') return;
+      if (this.state === 'held') {
+        const p = this.heldPos();
+        const ground = this.landFloor();
+        const up = Math.max(0, ground - (this.y + 13));
+        ctx.fillStyle = `rgba(0,0,0,${Math.max(0.06, 0.26 - up / 80)})`;
+        ctx.fillRect(Math.round(p.x - this.wig) - 4, Math.round(ground), 8, 1);
+        return;
       }
-      const sq = clamp(this.sq, -0.18, 0.22);
+      const ground = this.state === 'fall' ? this.landFloor() : this.floor;
+      const up = this.state === 'fall' ? Math.max(0, ground - this.y) : this.liftNow();
+      ctx.fillStyle = `rgba(0,0,0,${Math.max(0.06, 0.28 - up / 80)})`;
+      const half = Math.max(3, Math.round(5 - up / 22));
+      ctx.fillRect(Math.round(this.x) - half, Math.round(ground), half * 2, 1);
+    }
+
+    drawBody(ctx) {
+      if (this.state === 'held') return this.drawHeldBody(ctx);
+      const woozyBob = this.state === 'idle' && this.woozy && this.woozy() ? Math.sin(Nest.clock * 2.8) * 0.035 : 0;
+      const sq = clamp(this.sq + woozyBob, -0.18, 0.22);
       let sx = 1 + sq * 0.58, sy = 1 - sq * 0.66;
       if (this.state === 'hop') {
         const [hx, hy] = HOP[this.hopFrame()];
@@ -684,6 +726,29 @@
       }
       const dy = this.state === 'hop' || this.state === 'act' ? -this.liftNow() : 0;
       this.drawSprite(ctx, this.spriteKey(), this.x + this.wig, this.y + dy, 1.0, sx, sy, this.face < 0);
+    }
+
+    draw(ctx) {
+      this.drawShadow(ctx);
+      this.drawBody(ctx);
+    }
+
+    drawables() {
+      const behind = this.onWinSill();
+      const list = [];
+      if (this.state !== 'sleep') {
+        list.push({
+          y: this.shadowGround() - 0.5,
+          behindCurtain: behind,
+          draw: (c) => this.drawShadow(c),
+        });
+      }
+      list.push({
+        y: this.layerY(),
+        behindCurtain: behind,
+        draw: (c) => this.drawBody(c),
+      });
+      return list;
     }
   }
 

@@ -47,46 +47,67 @@
     return cx >= c.x0 && cx <= c.x1;
   }
 
-  function floorMinAt(cx) {
+  function floorMinAt(cx, hw = 0) {
     const b = B();
-    return cx < b.stumpX ? b.floorStump : b.floorMin;
+    return cx - hw < b.stumpX ? b.floorStump : b.floorMin;
   }
 
-  function floorAt(cx, bottomY) {
+  function floorAt(cx, bottomY, hw = 0) {
     const b = B();
-    const min = floorMinAt(cx);
-    if (bottomY < min) return cx < b.stumpX ? b.floorStump : b.floorDef;
+    const min = floorMinAt(cx, hw);
+    if (bottomY < min) return cx - hw < b.stumpX ? b.floorStump : b.floorDef;
     return Math.min(b.floorMax, Math.round(bottomY));
   }
 
-  function surfaces() {
+  function surfaces(includeHidden = false) {
     const b = B();
-    return [b.shelf, b.winSill, b.cabinet, b.stumpTop];
+    if (includeHidden || Nest.room.curt === 'open') return [b.shelf, b.winSill, b.cabinet, b.stumpTop];
+    return [b.shelf, b.cabinet, b.stumpTop];
   }
 
   function catchSurface(it, beforeBottom) {
     if (it.vy <= 0) return null;
     const cx = it.x + it.w / 2;
-    for (const s of surfaces()) {
+    for (const s of surfaces(false)) {
       if (cx >= s.x0 && cx <= s.x1 && beforeBottom <= s.top + 3.5 && it.bottom() >= s.top) return s.top;
     }
     return null;
   }
 
-  function surfaceYAt(cx, bottomY) {
-    for (const s of surfaces()) {
+  function surfaceYAt(cx, bottomY, includeHidden = true) {
+    const b = B();
+    if (includeHidden && cx >= 8 && cx <= 42 && Math.abs(bottomY - b.winSill.top) <= 1.5) return b.winSill.top;
+    for (const s of surfaces(includeHidden)) {
       if (cx >= s.x0 && cx <= s.x1 && Math.abs(bottomY - s.top) <= 1.5) return s.top;
     }
     return null;
+  }
+
+  function onWinSill(it) {
+    if (!it || it.state !== 'rest') return false;
+    const s = B().winSill;
+    const cx = it.id === 'cookie' ? it.x : it.x + it.w / 2;
+    const bot = it.id === 'cookie' ? it.y + 1 : it.bottom();
+    return cx >= 8 && cx <= 42 && Math.abs(bot - s.top) <= 1.5;
+  }
+
+  function behindClosedCurtain(it) {
+    return Nest.room.curt === 'closed' && onWinSill(it);
   }
 
   function clampSaved(it) {
     const b = B();
     it.x = clamp(it.x, b.wallL, b.wallR - it.w);
     const cx = it.x + it.w / 2;
-    const elevated = surfaceYAt(cx, it.bottom());
-    if (elevated != null) { it.y = elevated - it.h; return; }
-    const minB = floorMinAt(cx);
+    const elevated = surfaceYAt(cx, it.bottom(), true);
+    if (elevated != null) {
+      it.y = elevated - it.h;
+      if (elevated === b.winSill.top) {
+        it.x = clamp(it.x, b.winSill.x0 - it.w / 2, b.winSill.x1 - it.w / 2);
+      }
+      return;
+    }
+    const minB = floorMinAt(cx, it.w / 2);
     if (it.bottom() < minB) it.y = minB - it.h;
     if (it.bottom() > b.floorMax) it.y = b.floorMax - it.h;
   }
@@ -117,7 +138,7 @@
   const layerY = (it) => (it.state === 'held' ? 999 : it.state === 'fall' ? 998 : it.bottom());
 
   function handle(it, hooks = {}) {
-    const valid = () => it.state !== 'held' && (!hooks.canHit || hooks.canHit());
+    const valid = () => it.state !== 'held' && !behindClosedCurtain(it) && (!hooks.canHit || hooks.canHit());
     return {
       item: it,
       valid,
@@ -191,7 +212,7 @@
 
     const cx = it.x + it.w / 2;
     const onRug = onRugX(cx) && before <= b.rug.y + 1.5 && (it.floorY || b.floorDef) <= b.rug.y + 1.5;
-    const floorY = onRug ? b.rug.y : Math.max(it.floorY || b.floorDef, floorMinAt(cx));
+    const floorY = onRug ? b.rug.y : Math.max(it.floorY || b.floorDef, floorMinAt(cx, it.w / 2));
     if (it.vy > 0 && it.bottom() >= floorY) {
       const hitVy = it.vy;
       it.y = floorY - it.h;
@@ -206,38 +227,63 @@
   }
 
   // 查找物件正下方最近台面或地面高度。
-  function shadowFloorAt(cx, bottomY) {
-    let best = null;
-    for (const s of surfaces()) {
-      if (cx >= s.x0 && cx <= s.x1 && bottomY <= s.top + 1.5 && (best === null || s.top < best)) best = s.top;
-    }
-    if (best !== null) return { y: best, elevated: true };
+  function shadowFloorAt(cx, bottomY, hw = 0) {
     const b = B();
-    if (onRugX(cx) && bottomY <= b.rug.y + 1.5) return { y: b.rug.y, elevated: false };
-    return { y: clamp(Math.max(floorMinAt(cx), b.floorDef, Math.round(bottomY)), b.floorMin, b.floorMax), elevated: false };
+    let best = null;
+    for (const s of surfaces(false)) {
+      if (cx >= s.x0 && cx <= s.x1 && bottomY <= s.top + 1.5 && (best === null || s.top < best.top)) best = s;
+    }
+    if (best !== null) return { y: best.top, elevated: true, isWinSill: best === b.winSill };
+    if (onRugX(cx) && bottomY <= b.rug.y + 1.5) return { y: b.rug.y, elevated: false, isWinSill: false };
+    return {
+      y: clamp(Math.max(floorMinAt(cx, hw), b.floorDef, Math.round(bottomY)), b.floorMin, b.floorMax),
+      elevated: false,
+      isWinSill: false,
+    };
+  }
+
+  // 计算物件投影位置、层级与窗帘前后关系。
+  function shadowSpec(it, onFloor) {
+    const cx = it.x + it.w / 2;
+    if (onFloor) {
+      return { cx, gy: it.bottom(), lift: 0, alpha: 0.26, behindCurtain: false };
+    }
+    if (it.state === 'rest') {
+      const elev = surfaceYAt(cx, it.bottom(), true);
+      const gy = elev ?? it.bottom();
+      return {
+        cx, gy, lift: Math.max(0, gy - it.bottom()), alpha: elev != null ? 0.20 : 0.26,
+        behindCurtain: onWinSill(it),
+      };
+    }
+    const under = shadowFloorAt(cx, it.bottom(), it.w / 2);
+    const gy = Math.max(it.bottom(), under.y);
+    return {
+      cx, gy, lift: Math.max(0, gy - it.bottom()), alpha: under.elevated ? 0.20 : 0.26,
+      behindCurtain: under.isWinSill,
+    };
+  }
+
+  // 生成独立的投影绘制项，避免拎起或下落时的影子盖在前景角色与摆件之上。
+  function shadowDrawable(it, width, onFloor) {
+    const s = shadowSpec(it, onFloor);
+    return {
+      y: s.gy - 0.5,
+      behindCurtain: s.behindCurtain,
+      draw(ctx) { drawShadow(ctx, s.cx, width, s.gy, s.lift, s.alpha); },
+    };
   }
 
   // 绘制物件地面或台面投影。
   function drawGroundedShadow(ctx, it, width, onFloor) {
-    const cx = it.x + it.w / 2;
-    if (onFloor) {
-      drawShadow(ctx, cx, width, it.bottom(), 0, 0.26);
-      return;
-    }
-    if (it.state === 'rest') {
-      const elev = surfaceYAt(cx, it.bottom());
-      const gy = elev ?? it.bottom();
-      drawShadow(ctx, cx, width, gy, Math.max(0, gy - it.bottom()), elev != null ? 0.20 : 0.26);
-      return;
-    }
-    const under = shadowFloorAt(cx, it.bottom());
-    const gy = Math.max(it.bottom(), under.y);
-    drawShadow(ctx, cx, width, gy, Math.max(0, gy - it.bottom()), under.elevated ? 0.20 : 0.26);
+    const s = shadowSpec(it, onFloor);
+    drawShadow(ctx, s.cx, width, s.gy, s.lift, s.alpha);
   }
 
   Nest.prop = {
     create, still, follow, relax, onRugX, onCabinetX, surfaces, catchSurface, surfaceYAt,
+    onWinSill, behindClosedCurtain,
     floorMinAt, floorAt, clampSaved, drop, bounceWalls, layerY, handle, drawShadow,
-    drawSprite, stepBody, drawGroundedShadow,
+    drawSprite, stepBody, shadowFloorAt, shadowDrawable, drawGroundedShadow,
   };
 })();

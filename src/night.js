@@ -13,7 +13,11 @@
   class Night {
     init() {
       this.alert = 0;
+      this.woozyUntil = 0;
       this.groggyUntil = 0;
+      this.pendingWakeClear = false;
+      this.wokeFromSleep = false;
+      this.wasSleepTime = null;
       this.napUntil = 0;
       this.floorWakeAt = 0;
       this.sleepingFlag = false;
@@ -28,11 +32,41 @@
     }
 
     sleeping() { return this.state === 'sleep' || this.sleepingFlag; }
-    sleepBusy() { return this.sleeping() || this.goingToBed || (this.sleepTime() && this.alert < BRIGHT); }
+    woozy() { return !this.sleeping() && this.woozyUntil > Nest.clock; }
+    sleepBusy() { return this.sleeping() || this.goingToBed || this.woozy() || (this.sleepTime() && this.alert < BRIGHT); }
     stop() { this.sleepingFlag = false; this.goingToBed = false; this.napUntil = 0; }
     tick(dt) { this.updateAlert(dt); }
-    pose(name) { return this.dozy() ? { sit_0: 'drowsy_0', sit_1: 'drowsy_1' }[name] || name : name; }
+    pose(name) {
+      if (!this.dozy()) return name;
+      return { sit_0: 'drowsy_0', sit_1: 'drowsy_1', sit_2: 'drowsy_2', idle_0: 'drowsy_0', idle_2: 'drowsy_1' }[name] || name;
+    }
     gait() { return this.dozy() ? 'dozy' : null; }
+
+    startWakeGroggy(woozySec = rnd(6.5, 10), groggySec = rnd(18, 30)) {
+      const now = Nest.clock;
+      this.woozyUntil = Math.max(this.woozyUntil, now + woozySec);
+      this.groggyUntil = Math.max(this.groggyUntil, now + woozySec + groggySec);
+      this.pendingWakeClear = true;
+    }
+
+    // 被叫醒或自然转醒时的平滑迷糊过渡帧。
+    wakeSteps(opts = {}) {
+      const { fromSleep = true, emote = 'question', annoyed = false, yawn = true, woozyDur = 3.2 } = opts;
+      const steps = fromSleep
+        ? [
+          { img: 'sleep_0', d: 0.28, wig: 0.6 },
+          { img: 'drowsy_1', d: 0.45, sq: 1.0 },
+        ]
+        : [{ img: 'drowsy_1', d: 0.42, sq: annoyed ? 1.5 : 1.3, fn: () => this.makeWoozy(woozyDur) }];
+      steps.push(
+        { img: 'drowsy_0', d: 0.48, wig: 0.3, fn: () => this.makeWoozy(woozyDur) },
+        { img: 'drowsy_2', d: 0.68, wig: 0.5, sq: annoyed ? 1.4 : 1.0, fn: () => { if (emote) this.emote(emote); } },
+        { img: 'drowsy_1', d: 0.40, wig: 0.25 },
+      );
+      if (yawn) steps.push(...this.yawn());
+      else steps.push({ img: 'drowsy_0', d: 0.48 });
+      return steps;
+    }
 
     resetSleepFlags() {
       this.sleepingFlag = false;
@@ -51,7 +85,8 @@
     clearSleepiness() {
       this.resetSleepFlags();
       this.annoy = 0;
-      this.alert = Math.max(this.alert, rnd(88, 100));
+      this.alert = Math.max(this.alert, rnd(78, 88));
+      this.startWakeGroggy(rnd(7, 11), rnd(20, 32));
     }
 
     stirNight(alertAdd, annoyAdd, forceWake = false) {
@@ -65,48 +100,63 @@
     // 夜间拎起与落地响应。
     lifted() {
       const wasSleeping = this.sleeping() || this.goingToBed;
+      const fromSleep = wasSleeping || (this.sleepTime() && this.alert <= SLEEP);
       this.resetSleepFlags();
       this.dragAcc = 0;
+      if (fromSleep) this.wokeFromSleep = true;
       if (!this.sleepTime()) return;
       const p = this.plan();
       if (this.pullNight !== p.night) { this.pullNight = p.night; this.nightPulls = 0; }
-      const fromBed = wasSleeping || this.alert <= SLEEP;
-      if (fromBed) {
+      if (fromSleep) {
         this.nightPulls++;
-        this.alert = Math.max(this.alert, rnd(52, 66));
+        this.alert = Math.max(this.alert, rnd(48, 60));
       } else {
-        this.alert = Math.min(100, Math.max(this.alert + 22, HALF + 10));
+        this.alert = Math.min(100, Math.max(this.alert + 18, HALF + 8));
       }
-      this.stirNight(0, fromBed ? 1.8 : 1.4, this.nightPulls >= 2);
+      this.stirNight(0, fromSleep ? 1.6 : 1.2, this.nightPulls >= 2);
     }
 
     onDragged(dist) {
       if (!this.sleepTime()) return;
       this.dragAcc += dist;
-      if (this.dragAcc < 15) return;
-      this.dragAcc -= 15;
-      this.stirNight(10, 0.55);
+      if (this.dragAcc < 22) return;
+      this.dragAcc -= 22;
+      this.stirNight(6, 0.35);
     }
 
     onJolt() {
       if (!this.sleepTime()) return;
-      this.stirNight(16, 1.2);
+      this.stirNight(14, 1.0);
+    }
+
+    consumeWakeLand(keepPlay = false) {
+      const woke = this.wokeFromSleep;
+      const cleared = this.clearedSleep;
+      this.wokeFromSleep = false;
+      this.clearedSleep = false;
+      if (!woke && !cleared) return false;
+      const night = this.sleepTime();
+      this.startWakeGroggy(
+        night ? rnd(7, 11) : rnd(5.5, 8.5),
+        night ? rnd(20, 32) : rnd(14, 24),
+      );
+      if (keepPlay) return false;
+      this.play(this.wakeSteps({
+        fromSleep: false,
+        annoyed: cleared,
+        emote: cleared ? 'angry' : 'question',
+        yawn: true,
+        woozyDur: 3.4,
+      }));
+      return true;
     }
 
     onLanded(hardest) {
       if (this.sleepTime()) {
-        this.perk(hardest > 130 ? 18 : 8);
-        if (this.clearedSleep) {
-          this.clearedSleep = false;
-          this.play([
-            { img: 'sit_0', d: 0.25, sq: 1.8, fn: () => this.emote('angry') },
-            { img: 'idle_1', d: 0.24, sq: 1.0 },
-            { img: 'sit_0', d: 0.25 },
-          ]);
-          return true;
-        }
-        return false;
+        this.perk(hardest > 130 ? 14 : 6);
+        return this.consumeWakeLand(false);
       }
+      if (this.wokeFromSleep) return this.consumeWakeLand(false);
       return this.noteRoughThrow ? this.noteRoughThrow(hardest) : false;
     }
 
@@ -127,11 +177,21 @@
     }
 
     awakeAtNight() { return this.sleepTime() && this.alert > SLEEP; }
-    dozy() { return (this.awakeAtNight() && this.alert < BRIGHT) || this.groggyUntil > Nest.clock; }
+    dozy() { return this.woozy() || (this.awakeAtNight() && this.alert < BRIGHT) || this.groggyUntil > Nest.clock; }
     perk(amt) { if (this.awakeAtNight()) this.alert = Math.min(100, this.alert + amt); }
 
     updateAlert(dt) {
-      if (!this.sleepTime()) {
+      const inSleep = this.sleepTime();
+      if (this.wasSleepTime === null) {
+        this.wasSleepTime = inSleep;
+      } else if (!this.wasSleepTime && inSleep) {
+        // 从清醒自然进入入睡时段时先过渡到犯困，避免瞬间回窝。
+        this.wasSleepTime = true;
+        if (!this.sleeping() && this.alert <= SLEEP) this.alert = rnd(60, 68);
+      } else {
+        this.wasSleepTime = inSleep;
+      }
+      if (!inSleep) {
         this.alert = 0;
         this.clearedSleep = false;
         if (!this.sleeping()) this.annoy = 0;
@@ -145,13 +205,19 @@
 
     // 睡眠决策与树洞入睡。
     thinkSleep() {
+      if (this.woozy()) { this.woozyDaze(); return true; }
+      if (this.groggyUntil > Nest.clock) { this.drowsyThing(); return true; }
+      if (this.pendingWakeClear && !this.dozy()) {
+        this.pendingWakeClear = false;
+        this.wakeClear();
+        return true;
+      }
       if (this.sleepTime()) {
         if (this.alert <= SLEEP) { this.toBed(); return true; }
         if (this.alert < HALF) { this.doze(); return true; }
         if (this.alert < BRIGHT) { this.drowsyThing(); return true; }
         return false;
       }
-      if (this.groggyUntil > Nest.clock) { this.drowsyThing(); return true; }
       const m = Nest.minutes();
       if (m >= 13 * 60 && m < 16 * 60 && Nest.roll(0.04, 'nap')) {
         this.napUntil = Nest.clock + rnd(180, 480);
@@ -159,6 +225,32 @@
         return true;
       }
       return false;
+    }
+
+    // 刚醒来的晕乎乎发懵阶段。
+    woozyDaze() {
+      const emo = Nest.pick([['dots', 3], ['question', 2]]);
+      const steps = [
+        { img: 'drowsy_0', d: rnd(0.55, 0.90), fn: () => this.makeWoozy(2.8) },
+        { img: 'drowsy_2', d: rnd(0.60, 0.85), wig: 0.45, sq: 0.9, fn: () => this.emote(emo) },
+        { img: 'drowsy_1', d: rnd(0.50, 0.75), sq: 1.0 },
+        { img: 'drowsy_0', d: rnd(0.45, 0.70) },
+      ];
+      if (Math.random() < 0.65) steps.push(...this.yawn());
+      else steps.push({ img: 'drowsy_2', d: 0.50, wig: 0.35, fn: () => { this.face = -this.face; } });
+      this.play(steps, () => this.idle(rnd(0.5, 1.0)));
+    }
+
+    // 迷糊褪去、甩甩头彻底清醒。
+    wakeClear() {
+      this.play([
+        { img: 'drowsy_0', d: 0.30 },
+        { img: 'drowsy_1', d: 0.22 },
+        { img: 'settle_0', d: 0.15, wig: 0.6 },
+        { img: 'settle_1', d: 0.15, wig: 0.6 },
+        { img: 'sit_1', d: 0.16 },
+        { img: 'sit_0', d: 0.35, sq: 1.2 },
+      ], () => this.idle(rnd(0.4, 0.8)));
     }
 
     toBed() {
@@ -234,6 +326,11 @@
       this.alert = 0;
       this.sleepingFlag = true;
       this.goingToBed = false;
+      this.woozyUntil = 0;
+      this.groggyUntil = 0;
+      this.pendingWakeClear = false;
+      this.wokeFromSleep = false;
+      Nest.fx.clear('woozy');
       this.jerkAt = Nest.clock + rnd(8, 20);
     }
 
@@ -248,15 +345,13 @@
       const nap = this.napUntil;
       const inHollow = Math.hypot(this.x - SPOT.bed.x, this.y - SPOT.bed.y) < 10;
       this.resetSleepFlags();
-      if (!nap) this.groggyUntil = Nest.clock + rnd(40, 95);
-      this.play([
-        { img: 'drowsy_1', d: 0.65 }, { img: 'drowsy_0', d: 0.55 },
-        { img: 'sit_1', d: 0.16 }, { img: 'sit_0', d: 0.35, sq: 1.5 },
-      ], this.guard(() => {
+      if (nap) this.startWakeGroggy(rnd(4.5, 7), rnd(14, 24));
+      else this.startWakeGroggy(rnd(6, 9), rnd(40, 85));
+      this.play(this.wakeSteps({ fromSleep: true, emote: 'dots', yawn: false, woozyDur: 2.8 }), this.guard(() => {
         if (inHollow) {
-          this.jumpTo(SPOT.stumpEntry.x, SPOT.stumpEntry.y, { dur: 0.44, h: 8.0 }, this.guard(() => (nap ? this.groom() : this.morningUp())));
+          this.jumpTo(SPOT.stumpEntry.x, SPOT.stumpEntry.y, { dur: 0.48, h: 7.5 }, this.guard(() => (nap ? this.idle(0.5) : this.morningUp())));
         } else if (nap) {
-          this.groom();
+          this.idle(0.5);
         } else {
           this.morningUp();
         }
@@ -273,11 +368,36 @@
     }
 
     pokeNight() {
-      if (!this.sleepTime()) return false;
-      this.alert = Math.min(100, Math.max(this.alert, 40) + 14);
-      if (this.bumpAnnoy(1.0) >= ANNOY_LIMIT) { this.wakeAnnoyed(); return true; }
-      if (this.alert < BRIGHT) {
-        this.play([{ img: 'drowsy_0', d: 0.75, sq: 1.0, fn: () => this.emote('question') }, { img: 'sit_0', d: 0.25 }]);
+      if (this.woozy()) {
+        this.woozyUntil = Math.max(Nest.clock, this.woozyUntil - 1.5);
+        if (this.sleepTime()) this.alert = Math.min(100, this.alert + 8);
+        this.play([
+          { img: 'drowsy_2', d: 0.58, wig: 0.45, sq: 1.0, fn: () => { this.emote('question'); this.makeWoozy(2.4); } },
+          { img: 'drowsy_1', d: 0.35 },
+          { img: 'drowsy_0', d: 0.35 },
+        ]);
+        return true;
+      }
+      if (this.sleepTime()) {
+        this.alert = Math.min(100, Math.max(this.alert, 40) + 12);
+        if (this.bumpAnnoy(1.0) >= ANNOY_LIMIT) { this.wakeAnnoyed(); return true; }
+        if (this.dozy()) {
+          this.groggyUntil = Math.max(Nest.clock, this.groggyUntil - 4);
+          this.play([
+            { img: 'drowsy_0', d: 0.68, sq: 1.0, fn: () => this.emote('question') },
+            { img: 'drowsy_1', d: 0.28 },
+            { img: 'drowsy_0', d: 0.25 },
+          ]);
+          return true;
+        }
+        return false;
+      }
+      if (this.dozy()) {
+        this.groggyUntil = Math.max(Nest.clock, this.groggyUntil - 5);
+        this.play([
+          { img: 'drowsy_2', d: 0.55, sq: 1.0, fn: () => this.emote(Nest.pick([['question', 2], ['tilde', 2]])) },
+          { img: 'drowsy_0', d: 0.35 },
+        ]);
         return true;
       }
       return false;
@@ -288,12 +408,10 @@
       if (this.napUntil) {
         this.resetSleepFlags();
         this.task++;
-        return this.play([
-          { img: 'drowsy_2', d: 0.5, sq: 1.6, fn: () => this.emote('exclaim') },
-          { img: 'sit_0', d: 0.3 },
-        ], this.guard(() => {
-          if (inHollow) this.exitHollow(() => this.idle(0.3));
-          else this.idle(0.3);
+        this.startWakeGroggy(rnd(6, 9), rnd(16, 26));
+        return this.play(this.wakeSteps({ fromSleep: true, emote: 'exclaim', yawn: true, woozyDur: 3.2 }), this.guard(() => {
+          if (inHollow) this.exitHollow(() => this.idle(0.5));
+          else this.idle(0.5);
         }));
       }
       this.task++;
@@ -302,21 +420,20 @@
       if (a >= 2.2) return this.tuckBack();
       this.sleepingFlag = true;
       this.play([
-        { img: 'drowsy_0', d: 0.80, sq: 1.0, fn: () => this.emote('question') },
-        { img: 'sleep_0', d: 0.18 },
+        { img: 'sleep_0', d: 0.24, wig: 0.6 },
+        { img: 'drowsy_1', d: 0.36 },
+        { img: 'drowsy_0', d: 0.75, sq: 0.9, fn: () => this.emote('question') },
+        { img: 'drowsy_1', d: 0.30 },
+        { img: 'sleep_0', d: 0.22 },
       ], () => { this.setState('sleep'); this.sleepingFlag = true; });
     }
 
     wakeAnnoyed() {
       const inHollow = this.inHollow();
       this.clearSleepiness();
-      this.play([
-        { img: 'drowsy_2', d: 0.30, sq: 1.6, fn: () => this.emote('angry') },
-        { img: 'sit_0', d: 0.30, sq: 1.4 },
-        { img: 'idle_1', d: 0.24, sq: 1.0 },
-      ], this.guard(() => {
-        if (inHollow) this.exitHollow(() => this.idle(0.4));
-        else this.idle(0.4);
+      this.play(this.wakeSteps({ fromSleep: true, emote: 'angry', annoyed: true, yawn: true, woozyDur: 3.4 }), this.guard(() => {
+        if (inHollow) this.exitHollow(() => this.idle(0.5));
+        else this.idle(0.5);
       }));
     }
 
@@ -343,14 +460,11 @@
     wakeSelf() {
       const inHollow = this.inHollow();
       this.resetSleepFlags();
-      this.alert = rnd(52, 70);
-      this.play([
-        { img: 'sleep_0', d: 0.7 }, { img: 'drowsy_0', d: 1.0, sq: 1.0 },
-        { img: 'sit_0', d: 0.4, sq: 1.4 },
-        { img: 'sit_0', d: 0.65, fn: () => { this.face = -this.face; } },
-      ], this.guard(() => {
-        if (inHollow) this.exitHollow(() => this.idle(0.4));
-        else this.idle(0.4);
+      this.alert = rnd(48, 62);
+      this.startWakeGroggy(rnd(5, 8), rnd(18, 28));
+      this.play(this.wakeSteps({ fromSleep: true, emote: 'dots', yawn: false, woozyDur: 2.8 }), this.guard(() => {
+        if (inHollow) this.exitHollow(() => this.idle(0.5));
+        else this.idle(0.5);
       }));
     }
 
