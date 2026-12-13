@@ -1,4 +1,4 @@
-// 室内固定摆件互动，含拆礼盒，跳窗台看雪，换围巾和扑松针。
+// 室内固定摆件互动模块。
 (() => {
   const { clamp } = Nest;
   const SPOT = Nest.room.SPOT;
@@ -54,7 +54,7 @@
       if (this.openedGiftBox >= 0) {
         const idx = this.openedGiftBox;
         this.openedGiftBox = -1;
-        Nest.gifts.close(idx);
+        Nest.gifts.close(idx, true);
       }
     }
 
@@ -90,7 +90,7 @@
             Nest.gifts.open(boxIdx, kind);
           } },
           ...giftReaction(this, box, kind),
-          { img: 'reach_0', d: 0.28, sq: 1.1, fn: () => { this.openedGiftBox = -1; this.watchingGiftBox = -1; Nest.gifts.close(boxIdx); } },
+          { img: 'reach_0', d: 0.28, sq: 1.1, fn: () => { this.openedGiftBox = -1; this.watchingGiftBox = -1; Nest.gifts.close(boxIdx, true); } },
           { img: 'sit_0', d: 0.22 },
         ]);
       }));

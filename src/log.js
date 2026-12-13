@@ -1,4 +1,4 @@
-// 异常与卡住日志，最多保留 30 条。
+// 异常与卡住日志记录模块。
 (() => {
   const KEY = 'hollow.log', MAX = 30, STUCK_SEC = 60, SAME_SEC = 60;
   const DOING = { idle: '发呆', hop: '蹦着走', jump: '跳过去', act: '做动作', fall: '往下掉' };

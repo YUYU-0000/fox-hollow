@@ -1,4 +1,4 @@
-# 礼盒彩蛋和空盒星光像素定义。
+# 礼盒彩蛋与小幽灵进食贴图定义。
 from palette import rows_to_rgba
 
 CAT_PAL = {
@@ -34,6 +34,12 @@ GHOST_PAL = {
     's': '#D6D0E6',
     'E': '#2A2238',
     'P': '#F29AA8',
+    'R': '#EC7E96',
+    'm': '#4A3248',
+    'c': '#F8D48C',
+    'K': '#DC9246',
+    'd': '#5A2A12',
+    'b': '#8A4A20',
 }
 
 APPLE_PAL = {
@@ -108,6 +114,42 @@ GHOST_ROWS = (
     'W.W.W',
 )
 
+GHOST_EAT_0 = (
+    '.WWW.',
+    'WWWWW',
+    'WEWEW',
+    'WPmPW',
+    'WcdKW',
+    'WKKbW',
+)
+
+GHOST_EAT_1 = (
+    '.WWW.',
+    'WWWWW',
+    'WEWEW',
+    'WRWRW',
+    'WWcdW',
+    'W.KbW',
+)
+
+GHOST_EAT_2 = (
+    '.WWW.',
+    'WWWWW',
+    'WEWEW',
+    'WRmRW',
+    'WWcWW',
+    'W.W.W',
+)
+
+GHOST_EAT_3 = (
+    '.WWW.',
+    'WWWWW',
+    'WEWEW',
+    'WRWRW',
+    'WWsWW',
+    'W.W.W',
+)
+
 APPLE_ROWS = (
     '..tGg',
     '.RtR.',
@@ -142,7 +184,7 @@ SPARKLES_ROWS = (
     '..YWY',
 )
 
-# 道具贴图表和分类。
+# 道具贴图表与分类。
 PROPS = {
     'cat':       lambda: rows_to_rgba(CAT_ROWS, CAT_PAL),
     'butterfly': lambda: rows_to_rgba(BUTTERFLY_ROWS, BUTTERFLY_PAL),
@@ -152,6 +194,13 @@ PROPS = {
     'feather':   lambda: rows_to_rgba(FEATHER_ROWS, FEATHER_PAL),
     'ghost':     lambda: rows_to_rgba(GHOST_ROWS, GHOST_PAL),
     'sparkles':  lambda: rows_to_rgba(SPARKLES_ROWS, SPARKLES_PAL),
+}
+
+GHOST_EAT_SPRITES = {
+    'ghost_eat_0': lambda: rows_to_rgba(GHOST_EAT_0, GHOST_PAL),
+    'ghost_eat_1': lambda: rows_to_rgba(GHOST_EAT_1, GHOST_PAL),
+    'ghost_eat_2': lambda: rows_to_rgba(GHOST_EAT_2, GHOST_PAL),
+    'ghost_eat_3': lambda: rows_to_rgba(GHOST_EAT_3, GHOST_PAL),
 }
 
 PROP_LABELS = (
@@ -170,4 +219,6 @@ FLOAT_PROPS = ('ghost', 'sparkles', 'butterfly')
 
 
 def get_prop(name):
+    if name in GHOST_EAT_SPRITES:
+        return GHOST_EAT_SPRITES[name]()
     return PROPS[name]()

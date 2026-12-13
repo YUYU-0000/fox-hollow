@@ -1,4 +1,4 @@
-// 主入口，含场景装配，事件连接，帧循环和分层渲染。
+// 场景装配事件连接与主帧循环入口。
 (() => {
   const params = new URLSearchParams(location.search);
   Nest.minutes = () => {

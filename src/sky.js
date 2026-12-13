@@ -1,74 +1,57 @@
-// 窗外 24 小时天空，日月星光，云，大雁，阵雪和流星。
+// 窗外昼夜天空与动态景物渲染模块。
 (() => {
   const { rnd, clamp, easeIO } = Nest;
   const GX0 = 10, GY0 = 10, GW = 30, GH = 30;
   const METEOR_SEC = 0.7;
 
-  // 11 节点 24 小时云朵受光色表。
-  const STOPS = [
-    [0.0,  [[76, 88, 134],   [42, 52, 92],    [30, 38, 72],    0.58]],
-    [2.5,  [[64, 76, 120],   [36, 44, 82],    [26, 32, 64],    0.52]],
-    [5.0,  [[246, 206, 214], [198, 154, 182], [148, 118, 158], 0.85]],
-    [6.4,  [[255, 232, 216], [248, 198, 186], [214, 162, 174], 0.92]],
-    [8.0,  [[255, 250, 242], [250, 236, 224], [224, 212, 210], 0.95]],
-    [11.0, [[255, 255, 255], [246, 250, 254], [214, 230, 244], 0.96]],
-    [14.5, [[255, 255, 255], [246, 250, 254], [216, 232, 244], 0.96]],
-    [16.6, [[255, 232, 186], [248, 198, 162], [216, 156, 146], 0.94]],
-    [17.9, [[255, 214, 168], [240, 166, 146], [194, 120, 138], 0.92]],
-    [19.3, [[156, 144, 184], [98, 94, 138],   [68, 68, 112],   0.76]],
-    [21.0, [[90, 102, 150],  [52, 64, 108],   [36, 46, 86],    0.62]],
+  // 11 节点 24 小时天空与云朵色段表。
+  const SKY_HOURS = [0.0, 2.5, 5.0, 6.4, 8.0, 11.0, 14.5, 16.6, 17.9, 19.3, 21.0];
+  const CLOUD_STOPS = [
+    [0.0,  'night', 0.58],
+    [2.5,  'night', 0.52],
+    [5.0,  'dawn',  0.86],
+    [6.4,  'dawn',  0.92],
+    [8.0,  'day',   0.95],
+    [14.5, 'day',   0.96],
+    [16.6, 'dusk',  0.94],
+    [17.9, 'dusk',  0.92],
+    [19.3, 'night', 0.72],
+    [21.0, 'night', 0.62],
   ];
 
-  // 云朵像素形状。
-  const CLOUD_BIG = ['..####...', '.#######.', '#########', '.#######.'];
-  const CLOUD_SMALL = ['.##..', '#####', '.###.'];
   const clouds = [
-    { shape: CLOUD_BIG,   x: 3,  y: 3, speed: 0.55 },
-    { shape: CLOUD_SMALL, x: 18, y: 7, speed: 0.85 },
+    { size: 'big',   w: 9, x: 3,  y: 3, speed: 0.55 },
+    { size: 'small', w: 5, x: 18, y: 7, speed: 0.85 },
   ];
 
-  // 飞过的大雁和单只小鸟状态。
   let flock = null;
   let flockWait = rnd(14, 34);
 
-  // 窗外阵雪与流星状态。
   const flakes = Array.from({ length: 14 }, () => ({
     x: rnd(2, GW - 2), y: rnd(0, GH - 2), v: rnd(2.6, 4.8), ph: rnd(0, 6.28), big: Math.random() < 0.2,
   }));
   const snow = { on: false, k: 0, wait: rnd(18, 45), init: false };
   const meteor = { next: rnd(25, 65), t: -1 };
 
-  // 离屏 30x30 窗户缓冲。
   const buf = document.createElement('canvas');
   buf.width = GW; buf.height = GH;
   const bctx = buf.getContext('2d');
   bctx.imageSmoothingEnabled = false;
 
-  function blendStop(h) {
+  function blendIndex(hours, h) {
     h = ((h % 24) + 24) % 24;
-    let i = STOPS.length - 1;
-    for (let j = 0; j < STOPS.length; j++) if (h >= STOPS[j][0]) i = j;
-    const next = (i + 1) % STOPS.length;
-    const span = (STOPS[next][0] - STOPS[i][0] + 24) % 24;
-    const t = span ? ((h - STOPS[i][0] + 24) % 24) / span : 0;
+    let i = hours.length - 1;
+    for (let j = 0; j < hours.length; j++) if (h >= hours[j]) i = j;
+    const next = (i + 1) % hours.length;
+    const span = (hours[next] - hours[i] + 24) % 24;
+    const t = span ? ((h - hours[i] + 24) % 24) / span : 0;
     return { i, next, k: easeIO(t) };
   }
 
-  function cloudTone(h) {
-    const { i, next, k } = blendStop(h);
-    const a = STOPS[i][1], b = STOPS[next][1];
-    const rgb = (idx) => {
-      const r = Math.round(a[idx][0] + (b[idx][0] - a[idx][0]) * k);
-      const g = Math.round(a[idx][1] + (b[idx][1] - a[idx][1]) * k);
-      const bl = Math.round(a[idx][2] + (b[idx][2] - a[idx][2]) * k);
-      return `rgb(${r},${g},${bl})`;
-    };
-    return {
-      top: rgb(0),
-      mid: rgb(1),
-      bot: rgb(2),
-      alpha: a[3] + (b[3] - a[3]) * k,
-    };
+  function cloudBlend(h) {
+    const { i, next, k } = blendIndex(CLOUD_STOPS.map((s) => s[0]), h);
+    const a = CLOUD_STOPS[i], b = CLOUD_STOPS[next];
+    return { t0: a[1], t1: b[1], k, alpha: a[2] + (b[2] - a[2]) * k };
   }
 
   function spawnFlock(forceV = false) {
@@ -94,7 +77,7 @@
 
     for (const c of clouds) {
       c.x += c.speed * dt;
-      if (c.x > GW + 2) c.x = -c.shape[0].length - 2;
+      if (c.x > GW + 2) c.x = -c.w - 2;
     }
 
     if (dayish && !flock) {
@@ -110,7 +93,7 @@
       if ((flock.dir > 0 && flock.x > GW + 10) || (flock.dir < 0 && flock.x < -10)) flock = null;
     }
 
-    // 分时段阵雪状态更新。
+    // 分时段阵雪更新。
     const snowWindow = h < 8.5 || h >= 16.5;
     if (!snow.init) {
       snow.init = true;
@@ -123,14 +106,11 @@
       if (snow.on) {
         snow.on = false;
         snow.wait = snowWindow ? rnd(90, 220) : rnd(180, 420);
+      } else if (Math.random() < (snowWindow ? 0.65 : 0.22)) {
+        snow.on = true;
+        snow.wait = snowWindow ? rnd(45, 125) : rnd(25, 65);
       } else {
-        const chance = snowWindow ? 0.65 : 0.22;
-        if (Math.random() < chance) {
-          snow.on = true;
-          snow.wait = snowWindow ? rnd(45, 125) : rnd(25, 65);
-        } else {
-          snow.wait = snowWindow ? rnd(60, 150) : rnd(150, 300);
-        }
+        snow.wait = snowWindow ? rnd(60, 150) : rnd(150, 300);
       }
     }
     const targetK = snow.on ? 1 : 0;
@@ -164,7 +144,7 @@
 
   function draw(ctx, h, clock) {
     h = ((h % 24) + 24) % 24;
-    const { i, next, k } = blendStop(h);
+    const { i, next, k } = blendIndex(SKY_HOURS, h);
 
     bctx.globalCompositeOperation = 'source-over';
     bctx.globalAlpha = 1;
@@ -188,15 +168,9 @@
     }
     if (meteor.t >= 0) {
       const p = meteor.t / METEOR_SEC;
-      const x0 = 13 - Math.floor(p * 10), y0 = 1 + Math.floor(p * 7);
-      const tail = ['#FFFFFF', '#FFF4C8', '#E8DCA8', '#B8B08C'];
-      tail.forEach((col, idx) => {
-        const mx = x0 + idx, my = y0 - Math.floor(idx / 2);
-        if (mx >= 0 && mx < GW && my >= 0 && my < 14) {
-          bctx.fillStyle = col;
-          bctx.fillRect(mx, my, 1, 1);
-        }
-      });
+      const x0 = 13 - Math.floor(p * 10);
+      const y0 = Math.floor(p * 7);
+      if (y0 < 14) bctx.drawImage(Nest.img.sky_meteor, x0, y0);
     }
 
     // 日月轨迹。
@@ -218,32 +192,32 @@
       bctx.globalAlpha = 1;
     }
 
-    // 云朵层。
-    const ct = cloudTone(h);
-    bctx.globalAlpha = ct.alpha;
+    // 云朵贴图层。
+    const cb = cloudBlend(h);
     for (const c of clouds) {
       const cx0 = Math.round(c.x);
-      c.shape.forEach((row, dy) => {
-        for (let dx = 0; dx < row.length; dx++) {
-          if (row[dx] !== '#') continue;
-          const topLit = dy === 0 || c.shape[dy - 1][dx] !== '#';
-          bctx.fillStyle = topLit ? ct.top : (dy === c.shape.length - 1 ? ct.bot : ct.mid);
-          bctx.fillRect(cx0 + dx, c.y + dy, 1, 1);
-        }
-      });
+      const im0 = Nest.img[`sky_cloud_${c.size}_${cb.t0}`];
+      const im1 = Nest.img[`sky_cloud_${c.size}_${cb.t1}`];
+      if (cb.t0 === cb.t1 || cb.k <= 0.005) {
+        bctx.globalAlpha = cb.alpha;
+        bctx.drawImage(im0, cx0, c.y);
+      } else {
+        bctx.globalAlpha = cb.alpha * (1 - cb.k);
+        bctx.drawImage(im0, cx0, c.y);
+        bctx.globalAlpha = cb.alpha * cb.k;
+        bctx.drawImage(im1, cx0, c.y);
+      }
     }
     bctx.globalAlpha = 1;
 
-    // 大雁层。
+    // 大雁贴图层。
     if (flock) {
-      const birdCol = h >= 16.5 || h < 6.8 ? '#523C54' : '#3E384A';
-      bctx.fillStyle = birdCol;
+      const tone = h >= 16.5 || h < 6.8 ? 'dusk' : 'day';
       for (const [ox, oy, ph] of flock.members) {
         const bx = Math.round(flock.x + ox);
         const by = Math.round(flock.y + oy + Math.sin(flock.phase + ph * 2) * 0.6);
-        const up = Math.floor((clock + ph) * 5.2) % 2 === 0;
-        const pts = up ? [[0, 0], [1, 1], [2, 0]] : [[0, 1], [1, 1], [2, 1]];
-        for (const [dx, dy] of pts) bctx.fillRect(bx + dx, by + dy, 1, 1);
+        const frame = Math.floor((clock + ph) * 5.2) % 2;
+        bctx.drawImage(Nest.img[`sky_bird_${tone}_${frame}`], bx, by);
       }
     }
 

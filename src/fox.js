@@ -1,4 +1,4 @@
-// 狐狸体态，步态，拎起物理，转圈眩晕，跳跃和绘制。
+// 狐狸体态步态与绘制模块。
 (() => {
   const { rnd, clamp } = Nest;
   const X_MIN = 12, X_MAX = 108, Y_BACK = 70, Y_FRONT = 84;
@@ -438,6 +438,10 @@
     }
 
     updateHeld(dt) {
+      if (!Nest.hand.holding || Nest.hand.holding !== this) {
+        this.throwAt(this.x, this.y, 0, 0);
+        return;
+      }
       this.t += dt;
       const hx = Nest.hand.x, hy = Nest.hand.y;
       const safeDt = Math.max(dt, 0.016);
@@ -628,6 +632,7 @@
 
     hit(px, py) {
       if (this.state === 'held') return false;
+      if (Nest.room.curt === 'closed' && this.onWinSill()) return false;
       const b = this.box();
       return px >= b.x0 - 1 && px <= b.x1 + 1 && py >= b.y0 - 1 && py <= b.y1 + 1;
     }
@@ -673,11 +678,6 @@
         }
       }
       ctx.restore();
-    }
-
-    drawHeld(ctx) {
-      this.drawShadow(ctx);
-      this.drawHeldBody(ctx);
     }
 
     drawHeldBody(ctx) {
@@ -730,11 +730,6 @@
       }
       const dy = this.state === 'hop' || this.state === 'act' ? -this.liftNow() : 0;
       this.drawSprite(ctx, this.spriteKey(), this.x + this.wig, this.y + dy, 1.0, sx, sy, this.face < 0);
-    }
-
-    draw(ctx) {
-      this.drawShadow(ctx);
-      this.drawBody(ctx);
     }
 
     drawables() {

@@ -1,22 +1,26 @@
-// 像素粒子与情绪图标特效系统。
+// 像素粒子与情绪贴图特效系统。
 (() => {
   const { rnd, clamp } = Nest;
   const list = [];
 
-  // 像素气泡图标点阵。
-  const GLYPHS = {
-    heart:       [[[0, 0], [2, 0], [0, 1], [1, 1], [2, 1], [1, 2]], '#F07A8E'],
-    z:           [[[0, 0], [1, 0], [2, 0], [1, 1], [0, 2], [1, 2], [2, 2]], '#E8ECFF'],
-    exclaim:     [[[0, 0], [0, 1], [0, 2], [0, 4]], '#FFE892'],
-    exclaim_red: [[[0, 0], [0, 1], [0, 2], [0, 4]], '#E8544E'],
-    question:    [[[0, 0], [1, 0], [2, 0], [2, 1], [1, 2], [1, 4]], '#F8F8FF'],
-    dots:        [[[0, 0], [2, 0], [4, 0]], '#ECE6DA'],
-    tilde:       [[[0, 1], [1, 0], [2, 1], [3, 0]], '#F8EEE0'],
-    angry:       [[[0, 0], [2, 0], [1, 1], [0, 2], [2, 2]], '#E4524A'],
-    star:        [[[1, 0], [0, 1], [1, 1], [2, 1], [1, 2]], '#FFE47C'],
-    note:        [[[1, 0], [2, 0], [1, 1], [1, 2], [0, 2], [0, 3], [1, 3]], '#FFE286'],
-    sweat:       [[[1, 0], [0, 1], [1, 1], [2, 1], [0, 2], [1, 2], [2, 2], [1, 3]], '#A8DDF4'],
+  const ICON_SPRITE = {
+    heart:       'fx_heart',
+    z:           'fx_z',
+    exclaim:     'fx_exclaim',
+    exclaim_red: 'fx_exclaim_red',
+    question:    'fx_question',
+    dots:        'fx_dots',
+    tilde:       'fx_tilde',
+    angry:       'fx_angry',
+    star:        'fx_star',
+    star_gold:   'fx_star_gold',
+    note:        'fx_note',
+    sweat:       'fx_sweat',
   };
+  const DIZZY_SPRITES = ['fx_star', 'fx_star_pale', 'fx_star_amber'];
+  const LOAD_FRAMES = ['fx_loading_0', 'fx_loading_1', 'fx_loading_2', 'fx_loading_3'];
+  const STEAM_FRAMES = ['steam_0', 'steam_1', 'steam_2'];
+  const SPORE_FRAMES = ['spore_0', 'spore_1'];
 
   function placeOrbit(p) {
     const o = p.orbit, c = o.at(), a = o.a0 + p.age * (o.speed || 5.0);
@@ -39,7 +43,7 @@
     return item;
   }
 
-  // 生成支持固定坐标或锚点跟随的情绪图标参数。
+  // 解析固定坐标或锚点跟随参数。
   function posArgs(a, b, c) {
     if (typeof a === 'function') return { anchor: a, ox: b || 0, oy: c || 0, x: 0, y: 0 };
     return { x: a, y: b };
@@ -48,10 +52,7 @@
   function update(dt) {
     for (const p of list) {
       p.age += dt;
-      if (p.orbit) {
-        placeOrbit(p);
-        continue;
-      }
+      if (p.orbit) { placeOrbit(p); continue; }
       if (p.anchor) {
         p.vy += p.g * dt;
         p.ox += p.vx * dt;
@@ -74,11 +75,30 @@
     const r = p.age / Math.max(0.001, p.life);
     let a = (p.orbit || p.loading)
       ? (r > 0.78 ? Math.max(0, (1 - r) / 0.22) : 1)
-      : p.glyph ? (r > 0.50 ? Math.max(0, (1 - r) / 0.50) : 1)
+      : (p.glyph || p.sprite) ? (r > 0.50 ? Math.max(0, (1 - r) / 0.50) : 1)
       : (r > 0.65 ? Math.max(0, (1 - r) / 0.35) : 1);
-    const fi = p.fadeIn != null ? p.fadeIn : (p.glyph && !p.orbit ? 0.08 : 0);
+    const fi = p.fadeIn != null ? p.fadeIn : ((p.glyph || p.sprite) && !p.orbit ? 0.08 : 0);
     if (fi && r < fi) a *= r / fi;
     return a * p.alpha;
+  }
+
+  function spriteOf(p) {
+    if (p.loading) {
+      const cycle = (p.age % 1.65) / 1.65;
+      if (cycle >= 0.82) return null;
+      const idx = cycle < 0.20 ? 0 : cycle < 0.40 ? 1 : cycle < 0.60 ? 2 : 3;
+      return Nest.img[LOAD_FRAMES[idx]];
+    }
+    if (p.frames) {
+      const rate = p.fps || 3;
+      const idx = p.once
+        ? Math.min(p.frames.length - 1, Math.floor((p.age / Math.max(0.001, p.life)) * p.frames.length))
+        : Math.floor(p.age * rate) % p.frames.length;
+      return Nest.img[p.frames[idx]];
+    }
+    if (p.sprite) return Nest.img[p.sprite];
+    if (p.glyph) return Nest.img[ICON_SPRITE[p.glyph]];
+    return null;
   }
 
   function draw(ctx, layer = 'front') {
@@ -86,25 +106,15 @@
       if (p.layer !== layer) continue;
       const a = alphaOf(p);
       if (a <= 0.01) continue;
-      ctx.globalAlpha = a;
-      if (p.loading) {
-        // 刚醒来“脑袋加载中”逐点闪烁省略号（. -> .. -> ...）。
-        const cycle = (p.age % 1.65) / 1.65;
-        const n = cycle < 0.22 ? 1 : cycle < 0.44 ? 2 : cycle < 0.78 ? 3 : 0;
-        const bx = Math.round(p.x - 2), by = Math.round(p.y);
-        ctx.fillStyle = p.color || '#F4EEE2';
-        for (let i = 0; i < n; i++) {
-          const lift = i === n - 1 && cycle < 0.60 ? -1 : 0;
-          ctx.fillRect(bx + i * 2, by + lift, 1, 1);
-        }
-      } else if (p.glyph) {
-        const g = GLYPHS[p.glyph];
-        if (g) {
-          ctx.fillStyle = p.color || g[1];
-          const bx = Math.round(p.x), by = Math.round(p.y);
-          for (const [dx, dy] of g[0]) ctx.fillRect(bx + dx, by + dy, 1, 1);
-        }
+      const im = spriteOf(p);
+      if (p.loading && !im) continue;
+      if (im) {
+        const dx = Math.round(p.x + (p.dx || 0));
+        const dy = Math.round(p.y + (p.dy || 0));
+        if (p.lit && Nest.light) Nest.light.draw(ctx, im, dx, dy, 1, a);
+        else { ctx.globalAlpha = a; ctx.drawImage(im, dx, dy); }
       } else {
+        ctx.globalAlpha = a;
         ctx.fillStyle = p.lit && Nest.light ? Nest.light.tint(p.color, p.x, p.y) : p.color;
         ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1);
       }
@@ -113,10 +123,7 @@
   }
 
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
-
-  function has(layer = 'front') {
-    return list.some((p) => p.layer === layer);
-  }
+  const has = (layer = 'front') => list.some((p) => p.layer === layer);
 
   Nest.fx = {
     add, update, draw, has,
@@ -135,15 +142,9 @@
     dots(a, b, c) { add({ ...posArgs(a, b, c), vy: -1.0, life: 1.9, glyph: 'dots' }); },
     tilde(a, b, c) { add({ ...posArgs(a, b, c), vy: -1.8, life: 1.4, sway: 0.08, glyph: 'tilde' }); },
     star(a, b, c) { add({ ...posArgs(a, b, c), vy: -3.2, life: 1.4, sway: 0.10, glyph: 'star' }); },
+    starGold(a, b, c) { add({ ...posArgs(a, b, c), vy: -2.4, life: 1.45, sway: 0.05, glyph: 'star_gold', alpha: 0.94 }); },
     note(a, b, c) { add({ ...posArgs(a, b, c), vx: 1.2, vy: -4.0, life: 1.55, sway: 0.14, glyph: 'note' }); },
-    sweat(a, b, c) {
-      const base = posArgs(a, b, c);
-      add({ ...base, vy: 1.8, g: 12, life: 0.95, glyph: 'sweat' });
-      const hi = typeof a === 'function'
-        ? { anchor: a, ox: (b || 0) + 1, oy: (c || 0) + 1, x: 0, y: 0 }
-        : { x: a + 1, y: b + 1 };
-      add({ ...hi, vy: 1.8, g: 12, life: 0.95, color: '#EEFAFF', alpha: 0.95, lit: true });
-    },
+    sweat(a, b, c) { add({ ...posArgs(a, b, c), vy: 1.8, g: 12, life: 0.95, glyph: 'sweat' }); },
     tear(a, b, c) { add({ ...posArgs(a, b, c), vy: 3.0, g: 14, life: 0.85, color: '#7AC8F4', alpha: 0.95, lit: true }); },
     puff(x, y, face = 1) {
       add({ x, y, vx: face * 2.5, vy: -2.2, sway: 0.06, life: 0.85, fadeIn: 0.2, color: '#ECF4FC', alpha: 0.60, lit: true });
@@ -159,10 +160,9 @@
         return;
       }
       Nest.fx.clear('dizzy');
-      const cols = ['#FFE47C', '#FFF6BE', '#FFD166'];
       for (let k = 0; k < 3; k++) {
         add({
-          x: 0, y: 0, life: dur, glyph: 'star', color: cols[k], tag: 'dizzy',
+          x: 0, y: 0, life: dur, sprite: DIZZY_SPRITES[k], tag: 'dizzy',
           orbit: { at, a0: (k * Math.PI * 2) / 3, r: 4.5, speed: 5.2 },
         });
       }
@@ -176,8 +176,8 @@
         return;
       }
       add({
-        anchor: at, ox: 0, oy: 0, x: 0, y: 0, life: dur,
-        loading: true, tag: 'groggy', color: '#F4EEE2', alpha: 0.94, fadeIn: 0.12,
+        anchor: at, ox: 0, oy: 0, dx: -2, dy: -1, x: 0, y: 0, life: dur,
+        loading: true, tag: 'groggy', alpha: 0.95, fadeIn: 0.12,
       });
     },
     clear(tag) {
@@ -204,6 +204,13 @@
         });
       }
     },
+    spore(x, y) {
+      add({
+        x, y, dx: -1, dy: -1, vx: rnd(-0.6, 0.6), vy: -rnd(0.8, 1.4),
+        sway: 0.04, life: rnd(3.0, 4.4), fadeIn: 0.25,
+        frames: SPORE_FRAMES, fps: 2.2, alpha: 0.58, layer: 'back',
+      });
+    },
     fur(x, y, n = 4) {
       const cols = ['#F08A3A', '#FFF1DC', '#C86824'];
       for (let i = 0; i < n; i++) {
@@ -219,8 +226,11 @@
         });
       }
     },
-    wisp(x, y, alpha = 0.48, layer = 'back') {
-      add({ x, y, vy: -2.6, sway: 0.06, life: 1.15, fadeIn: 0.20, color: '#FFF8F0', alpha, layer, lit: true });
+    wisp(x, y, alpha = 0.65, layer = 'back') {
+      add({
+        x, y, dx: -2, dy: -4, vy: -1.8, sway: 0.04, life: 1.15, fadeIn: 0.18,
+        frames: STEAM_FRAMES, once: true, alpha, layer, lit: true,
+      });
     },
     pick,
   };

@@ -1,4 +1,4 @@
-// 笔记本开关，拖放和存档。
+// 笔记本开关拖放与存档模块。
 (() => {
   const P = Nest.prop;
   const B = Nest.room.BOUNDS;

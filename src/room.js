@@ -1,9 +1,10 @@
-// 房间状态，昼夜过渡，摆件，姜饼屋夜光和背景绘制。
+// 房间昼夜状态与窗帘合成渲染模块。
 (() => {
   const CLICK_FADE = 0.25;
   const MUSH_FADE = 0.40;
+  const MASK_X = 3, MASK_Y = 3;
 
-  // 交互区域与空间边界。
+  // 交互热区与空间边界。
   const TREE = { x0: 86, x1: 116, y0: 8, y1: 56 };
   const CURTAIN = { x0: 4, x1: 46, y0: 4, y1: 48 };
   const GH = { x0: 54, x1: 67, y0: 32, y1: 44 };
@@ -34,7 +35,6 @@
     window: { x: 45, y: 74 },
   };
 
-  // 24 小时天色节点。
   const STOPS = [
     [0, 'night'], [5.5, 'night'], [6.8, 'dusk'], [8.2, 'day'],
     [16.5, 'day'], [18.0, 'dusk'], [19.8, 'night'],
@@ -51,7 +51,6 @@
     return { a, b, k };
   }
 
-  // 圣诞树彩灯闪烁点。
   const LIGHT_SPOTS = [
     [99, 18], [103, 21], [96, 24], [104, 27], [93, 31], [100, 29], [107, 34], [97, 35], [91, 41],
     [103, 38], [109, 41], [95, 46], [101, 45], [88, 52], [105, 48], [112, 50], [93, 53], [99, 54],
@@ -63,7 +62,6 @@
   const imgName = (time, st) => `room_${time}_${st.treeOn ? 'on' : 'off'}_${st.curt}_${st.mushBright ? 'bright' : 'dim'}`;
   const moveToward = (cur, target, step) => (cur < target ? Math.min(target, cur + step) : Math.max(target, cur - step));
 
-  // 开帘露出玻璃判定。
   function curtainOpenW(y) {
     return y < 22 ? 8 : Math.max(4, 8 - Math.floor((y - 22) / 6));
   }
@@ -110,87 +108,21 @@
     return (w(a) + (w(b) - w(a)) * k) * room.ghK;
   };
 
-  // 双缓冲切换底图与窗帘前景遮罩。
-  const prevBuf = document.createElement('canvas');
-  prevBuf.width = 120; prevBuf.height = 90;
-  const pctx = prevBuf.getContext('2d');
-  const nextBuf = document.createElement('canvas');
-  nextBuf.width = 120; nextBuf.height = 90;
-  const nctx = nextBuf.getContext('2d');
-  const roomBuf = document.createElement('canvas');
-  roomBuf.width = 120; roomBuf.height = 90;
-  const rctx = roomBuf.getContext('2d');
-  const curtClosedBuf = document.createElement('canvas');
-  curtClosedBuf.width = 120; curtClosedBuf.height = 90;
-  const ccctx = curtClosedBuf.getContext('2d');
-  const sillBuf = document.createElement('canvas');
-  sillBuf.width = 120; sillBuf.height = 90;
-  const sctx = sillBuf.getContext('2d');
-  sctx.imageSmoothingEnabled = false;
+  function makeLayer() {
+    const cv = document.createElement('canvas');
+    cv.width = 120; cv.height = 90;
+    const c = cv.getContext('2d');
+    c.imageSmoothingEnabled = false;
+    return { cv, ctx: c };
+  }
+
+  // 底图双缓冲与窗台合成缓冲。
+  const prevBuf = makeLayer();
+  const nextBuf = makeLayer();
+  const closedBuf = makeLayer();
+  const sillBuf = makeLayer();
   let hasPrev = false;
   let prevOpen = initCurt === 'open' ? 1 : 0;
-
-  // 窗帘区域像素遮罩（对应 art/room.py 的横杆、松枝、开合帘面与流苏）。
-  const CX = 3, CY = 3, CW = 44, CH = 45;
-  function makeCurtainMask(mode) {
-    const cv = document.createElement('canvas');
-    cv.width = CW; cv.height = CH;
-    const c = cv.getContext('2d');
-    c.fillStyle = '#FFF';
-    for (let x = 3; x < 47; x++) {
-      c.fillRect(x - CX, 4 - CY, 1, 2);
-      if (x % 3) c.fillRect(x - CX, 3 - CY, 1, 1);
-      if (x % 6 === 3 || x % 5 === 1) c.fillRect(x - CX, 6 - CY, 1, 1);
-    }
-    if (mode === 'open') {
-      for (let y = 6; y < 46; y++) {
-        const w = curtainOpenW(y);
-        c.fillRect(5 - CX, y - CY, w, 1);
-        c.fillRect(45 - w - CX, y - CY, w, 1);
-      }
-      c.fillRect(11 - CX, 24 - CY, 2, 2);
-      c.fillRect(12 - CX, 26 - CY, 1, 1);
-      c.fillRect(36 - CX, 24 - CY, 2, 2);
-      c.fillRect(37 - CX, 26 - CY, 1, 1);
-      const wBot = curtainOpenW(45);
-      for (let k = 0; k < wBot; k += 2) {
-        c.fillRect(5 + k - CX, 46 - CY, 1, 2);
-        c.fillRect(44 - k - CX, 46 - CY, 1, 2);
-      }
-    } else {
-      c.fillRect(5 - CX, 6 - CY, 40, 40);
-      for (let x = 5; x < 45; x += 2) {
-        if (x !== 25) c.fillRect(x - CX, 46 - CY, 1, 2);
-      }
-    }
-    return cv;
-  }
-  const openCurtMask = makeCurtainMask('open');
-  const closedFullMask = makeCurtainMask('closed');
-  const closedMidMask = document.createElement('canvas');
-  closedMidMask.width = CW; closedMidMask.height = CH;
-  const cmctx = closedMidMask.getContext('2d');
-  cmctx.drawImage(closedFullMask, 0, 0);
-  cmctx.globalCompositeOperation = 'destination-out';
-  cmctx.drawImage(openCurtMask, 0, 0);
-  cmctx.globalCompositeOperation = 'source-over';
-  const curtScratch = document.createElement('canvas');
-  curtScratch.width = CW; curtScratch.height = CH;
-  const csctx = curtScratch.getContext('2d');
-
-  function blitCurtainMask(ctx, src, mask, alpha = 1) {
-    if (alpha <= 0.01) return;
-    csctx.globalCompositeOperation = 'source-over';
-    csctx.clearRect(0, 0, CW, CH);
-    csctx.drawImage(src, CX, CY, CW, CH, 0, 0, CW, CH);
-    csctx.globalCompositeOperation = 'destination-in';
-    csctx.drawImage(mask, 0, 0);
-    csctx.globalCompositeOperation = 'source-over';
-    const prev = ctx.globalAlpha;
-    ctx.globalAlpha = prev * alpha;
-    ctx.drawImage(curtScratch, CX, CY);
-    ctx.globalAlpha = prev;
-  }
 
   function drawBase(ctx, st) {
     const { a, b, k } = room.blend;
@@ -207,13 +139,13 @@
     const beforeOpen = before.curt === 'open' ? 1 : 0;
     if (!Nest.img[imgName(room.blend.a, before)]) { hasPrev = false; prevOpen = beforeOpen; return; }
     if (room.fade < 1 && hasPrev) {
-      drawBase(nctx, before);
-      pctx.globalAlpha = room.fade;
-      pctx.drawImage(nextBuf, 0, 0);
-      pctx.globalAlpha = 1;
+      drawBase(nextBuf.ctx, before);
+      prevBuf.ctx.globalAlpha = room.fade;
+      prevBuf.ctx.drawImage(nextBuf.cv, 0, 0);
+      prevBuf.ctx.globalAlpha = 1;
       prevOpen += (beforeOpen - prevOpen) * room.fade;
     } else {
-      drawBase(pctx, before);
+      drawBase(prevBuf.ctx, before);
       prevOpen = beforeOpen;
     }
     hasPrev = true;
@@ -279,57 +211,41 @@
   };
 
   room.click = (x, y) => {
-    if (inside(TREE, x, y)) {
-      room.setTree(!room.treeOn);
-      return true;
-    }
-    if (inside(CURTAIN, x, y)) {
-      room.setCurtain(room.curt === 'open' ? 'closed' : 'open');
-      return true;
-    }
-    if (inside(GH, x, y)) {
-      room.setGh(!room.ghOn);
-      return true;
-    }
-    if (inside(MUSH_R, x, y) || inside(MUSH_L, x, y)) {
-      room.setMush(!room.mushBright);
-      return true;
-    }
-    if (inside(STUMP_SCARF, x, y)) {
-      Nest.scarf.cycleStump();
-      return true;
-    }
+    if (inside(TREE, x, y)) { room.setTree(!room.treeOn); return true; }
+    if (inside(CURTAIN, x, y)) { room.setCurtain(room.curt === 'open' ? 'closed' : 'open'); return true; }
+    if (inside(GH, x, y)) { room.setGh(!room.ghOn); return true; }
+    if (inside(MUSH_R, x, y) || inside(MUSH_L, x, y)) { room.setMush(!room.mushBright); return true; }
+    if (inside(STUMP_SCARF, x, y)) { Nest.scarf.cycleStump(); return true; }
     return false;
   };
 
   room.draw = (ctx) => {
-    rctx.globalAlpha = 1;
+    ctx.globalAlpha = 1;
     if (room.fade < 1 && hasPrev) {
-      rctx.drawImage(prevBuf, 0, 0);
-      drawBase(nctx, room);
-      rctx.globalAlpha = room.fade;
-      rctx.drawImage(nextBuf, 0, 0);
-      rctx.globalAlpha = 1;
+      ctx.drawImage(prevBuf.cv, 0, 0);
+      drawBase(nextBuf.ctx, room);
+      ctx.globalAlpha = room.fade;
+      ctx.drawImage(nextBuf.cv, 0, 0);
+      ctx.globalAlpha = 1;
     } else {
-      drawBase(rctx, room);
+      drawBase(ctx, room);
     }
-    ctx.drawImage(roomBuf, 0, 0);
 
-    // 树洞围巾贴图叠加。
+    // 树洞围巾贴图。
     const sk = Nest.scarf;
     if (sk) {
       const sy = sk.POS.y - (sk.hop > 0.04 ? 1 : 0);
       Nest.light.draw(ctx, Nest.img[`stump_scarf_${sk.stump}`], sk.POS.x, sy, 1);
     }
 
-    // 姜饼屋窗户灯光。
+    // 姜饼屋暖窗贴图。
     if (room.ghK > 0.01) {
       ctx.globalAlpha = room.ghK * (0.65 + 0.35 * room.darkness());
       ctx.drawImage(Nest.img.gh_lit, 58, 39);
       ctx.globalAlpha = 1;
     }
 
-    // 圣诞树彩灯与树顶星星。
+    // 圣诞树彩灯与树顶星光。
     if (room.treeK > 0) {
       LIGHT_SPOTS.forEach(([x, y], i) => {
         ctx.globalAlpha = room.treeK * twinkle[i].val;
@@ -344,56 +260,36 @@
     }
   };
 
-  // 当前画面中开帘底图所占的精确权重（与 room.draw 的双缓冲渐变严格同步，连点反向也严丝合缝）。
   function openVis() {
     const target = room.curt === 'open' ? 1 : 0;
     if (room.fade < 1 && hasPrev) return prevOpen + (target - prevOpen) * room.fade;
     return target;
   }
 
-  room.sillAlpha = () => openVis();
-
-  // 方案一（原生同层融合）：将窗台物品先以 100% 实色画入离屏缓冲、裁掉两侧开帘帘布压住的区域，
-  // 再按 (1 - openVis) 在物品像素上混入关帘底图并以 100% alpha 绘出；
-  // 数学上等价于把物品直接画在开帘窗景里再与关帘渐变，和窗台自带水晶球/雪景完全同频，零透视零凭空蒸发。
+  // 窗台摆件按开帘权重与关帘底图同层融合。
   room.drawBehindCurtain = (ctx, drawFn) => {
     const vis = openVis();
     if (vis <= 0.005) return;
+    const sctx = sillBuf.ctx;
     sctx.globalCompositeOperation = 'source-over';
     sctx.globalAlpha = 1;
     sctx.clearRect(0, 0, 120, 90);
     drawFn(sctx);
-    // 左右开帘帘布始终盖在窗台摆件边缘之上。
     sctx.globalCompositeOperation = 'destination-out';
-    sctx.drawImage(openCurtMask, CX, CY);
-    // 仅在窗台物品自身像素上按关帘进度混入关帘颜色，避免透出背后雪景或重复压暗窗外背景。
+    sctx.drawImage(Nest.img.curtain_open_mask, MASK_X, MASK_Y);
     const closedAlpha = 1 - vis;
     if (closedAlpha > 0.005) {
-      drawBase(ccctx, { treeOn: room.treeOn, curt: 'closed', mushBright: room.mushBright });
+      drawBase(closedBuf.ctx, { treeOn: room.treeOn, curt: 'closed', mushBright: room.mushBright });
       sctx.globalCompositeOperation = 'source-atop';
       sctx.globalAlpha = closedAlpha;
-      sctx.drawImage(curtClosedBuf, 0, 0);
+      sctx.drawImage(closedBuf.cv, 0, 0);
       sctx.globalAlpha = 1;
     }
     sctx.globalCompositeOperation = 'source-over';
-    ctx.drawImage(sillBuf, 0, 0);
+    ctx.drawImage(sillBuf.cv, 0, 0);
   };
 
-  // 兼容直接调用前景窗帘遮罩。
-  room.drawCurtainFront = (ctx) => {
-    const closedAlpha = 1 - openVis();
-    if (closedAlpha >= 0.99) {
-      blitCurtainMask(ctx, roomBuf, closedFullMask, 1);
-      return;
-    }
-    blitCurtainMask(ctx, roomBuf, openCurtMask, 1);
-    if (closedAlpha > 0.01) {
-      drawBase(ccctx, { treeOn: room.treeOn, curt: 'closed', mushBright: room.mushBright });
-      blitCurtainMask(ctx, curtClosedBuf, closedMidMask, closedAlpha);
-    }
-  };
-
-  // 顶层环境光晕。
+  // 顶层暖光氛围叠加。
   room.drawGlow = (ctx) => {
     const dark = room.darkness();
     const gh = room.ghGlow();

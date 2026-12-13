@@ -1,4 +1,4 @@
-// 进食与喝热可可，含吃曲奇，喝可可和手喂响应。
+// 狐狸吃曲奇与喝热可可模块。
 (() => {
   const { rnd, clamp } = Nest;
   const { X_MIN, X_MAX, Y_BACK, Y_FRONT } = Nest.Fox.AREA;

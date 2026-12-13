@@ -1,4 +1,4 @@
-// 房间环境光，局部暖光，贴图着色和角色毛边反光。
+// 房间环境光与贴图着色模块。
 (() => {
   const AMB_LIT = {
     day:   [1.04, 1.03, 1.02],
@@ -21,7 +21,7 @@
     return { amb: open.map((v) => v * cm), ambOpen: open };
   }
 
-  // 采样单点环境光，暖光与姜饼屋夜光。
+  // 采样单点环境光与局部暖光强度。
   function at(x, y) {
     const R = Nest.room;
     const { a, b, k } = R.blend;
@@ -74,11 +74,11 @@
     return o;
   }
 
-  // 狐狸专用干净着色：保留深色描边与眼睛的澄澈对比，避免暖光发灰发脏，并随昼夜轻微调和描边色相。
+  // 狐狸像素级干净着色与描边调和。
   function litFox(im, x, y, strength) {
     const { warm, m } = at(x, y);
     const dark = Nest.room.darkness();
-    // 夜间稍抬暖红并轻压冷灰，让橙毛保持温润琥珀感而不发褐发脏。
+    // 夜间微抬暖红以保持毛色温润。
     const mr = Math.min(1.06, 1 + (m[0] - 1) * strength * 0.86 + dark * 0.04);
     const mg = Math.min(1.05, 1 + (m[1] - 1) * strength * 0.92 + dark * 0.01);
     const mb = Math.min(1.04, 1 + (m[2] - 1) * strength * 0.96);
@@ -95,14 +95,14 @@
     for (let i = 0; i < d.length; i += 4) {
       if (d[i + 3] === 0) continue;
       let r = d[i], g = d[i + 1], b = d[i + 2];
-      // 眼睛与鼻尖（#1C1C28）：仅做极轻环境微调，永不被暖雾洗白。
+      // 保持眼睛与鼻尖深邃清晰。
       if (r === 28 && g === 28 && b === 40) {
         d[i] = clamp255(r * (0.75 + 0.25 * mr));
         d[i + 1] = clamp255(g * (0.75 + 0.25 * mg));
         d[i + 2] = clamp255(b * (0.78 + 0.22 * mb));
         continue;
       }
-      // 外描边（#5A2A12）：保持高饱和暖栗棕，随昼夜柔和转向暖红棕/夜梅褐，不发黑也不发灰发脏。
+      // 随昼夜柔调外描边暖栗色相。
       if (r === 90 && g === 42 && b === 18) {
         const wOut = warm * 0.30;
         const nightShift = dark * Math.max(0, 1 - warm * 1.15);
@@ -114,7 +114,7 @@
         d[i + 2] = clamp255(b);
         continue;
       }
-      // 毛色、奶油白脸颊与围巾：用柔亮暖金提色代替不透明雾盖，保持清透饱和度。
+      // 按明度柔和提亮毛色与围巾。
       if (wGlow > 0.005) {
         const lum = (r * 0.299 + g * 0.587 + b * 0.114) / 255;
         const k = wGlow * (0.45 + 0.55 * lum);
@@ -178,7 +178,7 @@
     return `rgb(${Math.min(255, Math.round(r * mr))},${Math.min(255, Math.round(g * mg))},${Math.min(255, Math.round(b * mb))})`;
   }
 
-  // 暖棕/夜梅色地面投影，替代灰黑纯色避免在奶油地毯与木板上发脏。
+  // 随昼夜渐变的暖棕地面投影色。
   function shadowColor(alpha) {
     const dark = Nest.room.darkness();
     const r = Math.round(62 - 34 * dark);
@@ -187,7 +187,7 @@
     return `rgba(${r},${g},${b},${alpha})`;
   }
 
-  // 狐狸受光毛边反光采样：随环境暗度柔和浮现清透暖金反光，白天克制不泛白结壳。
+  // 采样狐狸受光侧清透暖金毛边反光。
   function rimAt(x, y) {
     const R = Nest.room;
     const dark = R.darkness();

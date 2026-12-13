@@ -1,4 +1,4 @@
-// 小物件物理底座，含跟手弹簧，重力，多台面落点和把手。
+// 小物件物理底座与阴影绘制模块。
 (() => {
   const { clamp } = Nest;
   const B = () => Nest.room.BOUNDS;
@@ -40,11 +40,6 @@
   function onRugX(cx) {
     const r = B().rug;
     return cx >= r.x0 && cx <= r.x1;
-  }
-
-  function onCabinetX(cx) {
-    const c = B().cabinet;
-    return cx >= c.x0 && cx <= c.x1;
   }
 
   function floorMinAt(cx, hw = 0) {
@@ -176,11 +171,19 @@
     Nest.light.draw(ctx, im, Math.round(it.x + it.ox), Math.round(it.y + it.oy - (it.hop > 0.04 ? 1 : 0)));
   }
 
-  // 更新小物件下落，台面承接，地板弹跳与落位。
+  // 更新小物件下落与台面承接物理。
   function stepBody(it, dt, opts = {}) {
     const { grav = 300, wallBounce = 0.24, floorBounce = 0.15, hitMin = 105, vxKeep = 0.32, onSettle } = opts;
     if (it.hop > 0) it.hop = Math.max(0, it.hop - dt);
-    if (it.state === 'held') { follow(it, Nest.hand.x, Nest.hand.y, dt); return; }
+    if (it.state === 'held') {
+      const H = Nest.hand;
+      if (!H.holding || H.holding.item !== it) {
+        it.floorY = drop(it, 0, 6);
+      } else {
+        follow(it, H.x, H.y, dt);
+        return;
+      }
+    }
     relax(it, dt);
     if (it.state !== 'fall') return;
 
@@ -242,7 +245,7 @@
     };
   }
 
-  // 计算物件投影位置、层级与窗帘前后关系。
+  // 计算物件投影位置与窗帘前后关系。
   function shadowSpec(it, onFloor) {
     const cx = it.x + it.w / 2;
     if (onFloor) {
@@ -264,7 +267,7 @@
     };
   }
 
-  // 生成独立的投影绘制项，避免拎起或下落时的影子盖在前景角色与摆件之上。
+  // 生成独立的投影绘制项。
   function shadowDrawable(it, width, onFloor) {
     const s = shadowSpec(it, onFloor);
     return {
@@ -274,16 +277,10 @@
     };
   }
 
-  // 绘制物件地面或台面投影。
-  function drawGroundedShadow(ctx, it, width, onFloor) {
-    const s = shadowSpec(it, onFloor);
-    drawShadow(ctx, s.cx, width, s.gy, s.lift, s.alpha);
-  }
-
   Nest.prop = {
-    create, still, follow, relax, onRugX, onCabinetX, surfaces, catchSurface, surfaceYAt,
+    create, still, follow, relax, onRugX, surfaces, catchSurface, surfaceYAt,
     onWinSill, behindClosedCurtain,
     floorMinAt, floorAt, clampSaved, drop, bounceWalls, layerY, handle, drawShadow,
-    drawSprite, stepBody, shadowFloorAt, shadowDrawable, drawGroundedShadow,
+    drawSprite, stepBody, shadowFloorAt, shadowDrawable,
   };
 })();

@@ -1,4 +1,4 @@
-// 圣诞树下四个礼盒与八种彩蛋交互。
+// 圣诞树礼盒彩蛋与小幽灵进食模块。
 (() => {
   const BOXES = [
     { x: 84,  y: 56, w: 8, h: 7 },
@@ -12,13 +12,12 @@
   ];
   const SELF_LIT = ['star', 'sparkles'];
   const FLOAT_ITEMS = ['ghost', 'sparkles', 'butterfly'];
-  const DUST_COLS = ['#F0D27E', '#E6BF6E', '#EFE4C6', '#CAD9F2', '#EAC976'];
+  const EAT_BEATS = [0.22, 0.46, 0.68, 0.96];
   const OPEN_DUR = 0.36;
   const CLOSE_DUR = 0.27;
   const FLOAT_OMEGA = 3.0;
   const FLOAT_AMP = 1.5;
   const FLOAT_BASE = 2.5;
-  const FEED_DUR = 1.45;
   const FEED_DIST = 13;
 
   const entries = [];
@@ -26,20 +25,29 @@
   const current = () => entries.find((e) => e.phase !== 'close') || null;
   const isOpen = (boxIdx) => entries.some((e) => e.phase !== 'close' && (boxIdx == null || e.boxIdx === boxIdx));
 
+  function holdingCookie() {
+    const F = Nest.food, H = Nest.hand;
+    if (F && F.carry) return true;
+    return !!(H && H.holding && H.holding.item && H.holding.item.id === 'cookie');
+  }
+
+  function ghostBusy(e) {
+    return !!e && e.kind === 'ghost' && (!!e.eat || e.eatQueue > 0 || holdingCookie());
+  }
+
   function closeEntry(e) {
     if (!e || e.phase === 'close') return;
-    if (e.phase === 'show' && FLOAT_ITEMS.includes(e.kind)) {
-      e.closeBob = Math.sin((e.floatT || 0) * FLOAT_OMEGA) * FLOAT_AMP;
-    } else {
-      e.closeBob = 0;
-    }
+    e.closeBob = e.phase === 'show' && FLOAT_ITEMS.includes(e.kind)
+      ? Math.sin((e.floatT || 0) * FLOAT_OMEGA) * FLOAT_AMP
+      : 0;
     if (e.phase === 'open') {
       const p = Math.min(1, e.t / OPEN_DUR);
       e.t = (1 - p) * CLOSE_DUR;
     } else {
       e.t = 0;
     }
-    e.feeds = [];
+    e.eat = null;
+    e.eatQueue = 0;
     e.phase = 'close';
   }
 
@@ -52,7 +60,7 @@
     const box = BOXES[idx];
     entries.push({
       box, boxIdx: idx, kind, phase: 'open', t: 0, floatT: 0, closeBob: 0,
-      sparkT: 0.9, pokeT: 0, autoClose, feeds: [],
+      sparkT: 0.9, pokeT: 0, autoClose, eat: null, eatQueue: 0,
     });
     Nest.fx.sparkle(box.x + box.w / 2, box.y - 2, 1, 'back', 0.60);
   }
@@ -96,24 +104,31 @@
     return !!g && (hitsBody(x, y, 7.0) || Math.hypot(x - g.cx, y - g.cy) <= FEED_DIST);
   }
 
+  function startEat(e) {
+    e.eat = { t: 0, crumb1: false, crumb2: false, star: false };
+  }
+
+  // 投喂小幽灵并在连续喂食时自动排队播放。
   function feedCookie(x, y) {
     const g = ghostTarget();
     if (!g || !canFeed(x, y)) return false;
     const e = g.entry;
     keepOpen(5.5, e.boxIdx);
-    const motes = Array.from({ length: 5 }, (_, i) => ({
-      a0: (i * Math.PI * 2) / 5 + Nest.rnd(-0.2, 0.2),
-      r0: 4.8 + (i % 2) * 1.1,
-      col: DUST_COLS[i % DUST_COLS.length],
-    }));
-    e.feeds.push({ sx: x, sy: y, t: 0, dur: FEED_DUR, motes, starFired: false });
+    if (e.eat) e.eatQueue++;
+    else startEat(e);
     Nest.emit('ghostFed', e.boxIdx);
     return true;
   }
 
-  function close(boxIdx) {
+  // 关闭礼盒并在狐狸收盒时避让正在进食的小幽灵。
+  function close(boxIdx, byFox = false) {
     for (const e of entries) {
-      if (e.phase !== 'close' && (boxIdx == null || e.boxIdx === boxIdx)) closeEntry(e);
+      if (e.phase === 'close' || (boxIdx != null && e.boxIdx !== boxIdx)) continue;
+      if (byFox && ghostBusy(e)) {
+        e.autoClose = Math.max(e.autoClose || 0, e.t + 5.5);
+        continue;
+      }
+      closeEntry(e);
     }
   }
 
@@ -145,9 +160,7 @@
         return true;
       }
       const hasFloorCookie = Nest.food && Nest.food.floor.some((c) => !c.fading);
-      const pool = hasFloorCookie
-        ? ITEMS.map(([k, w]) => [k, k === 'ghost' ? 4.0 : w])
-        : ITEMS;
+      const pool = hasFloorCookie ? ITEMS.map(([k, w]) => [k, k === 'ghost' ? 4.0 : w]) : ITEMS;
       const kind = Nest.pick(pool, 'gift');
       open(i, kind, 3.8);
       Nest.emit('giftOpened', i, kind);
@@ -156,23 +169,33 @@
     return false;
   }
 
-  function holdingCookie() {
-    const F = Nest.food, H = Nest.hand;
-    if (F && F.carry) return true;
-    return !!(H && H.holding && H.holding.item && H.holding.item.id === 'cookie');
-  }
-
-  function spawnFeedStar(x, y) {
-    Nest.fx.add({
-      x: x - 1, y: y - 4, vy: -2.4, life: 1.45, sway: 0.05,
-      glyph: 'star', color: '#F0D078', alpha: 0.92, layer: 'front',
-    });
-    for (let i = 0; i < 2; i++) {
-      Nest.fx.add({
-        x: x + Nest.rnd(-2.4, 2.4), y: y - 1 + Nest.rnd(-1.5, 0.5),
-        vx: Nest.rnd(-1.0, 1.0), vy: -Nest.rnd(1.8, 3.0), sway: 0.04,
-        life: Nest.rnd(0.60, 0.90), color: i === 0 ? '#F2D88E' : '#E6D6B0', alpha: 0.78, layer: 'front',
-      });
+  function updateGhostEat(e, dt) {
+    const eat = e.eat;
+    if (!eat) return;
+    eat.t += dt;
+    const pos = entryPos(e);
+    if (pos) {
+      if (!eat.crumb1 && eat.t >= EAT_BEATS[0]) {
+        eat.crumb1 = true;
+        Nest.fx.crumb(pos.cx, pos.cy + 1, e.box.y, 2);
+      }
+      if (!eat.crumb2 && eat.t >= EAT_BEATS[1]) {
+        eat.crumb2 = true;
+        Nest.fx.crumb(pos.cx, pos.cy + 1, e.box.y, 1);
+        Nest.fx.sparkle(pos.cx, pos.cy - 1, 2, 'front', 0.80);
+      }
+      if (!eat.star && eat.t >= EAT_BEATS[2]) {
+        eat.star = true;
+        Nest.fx.starGold(pos.cx - 1, pos.iy - 4);
+      }
+    }
+    if (eat.t >= EAT_BEATS[3]) {
+      if (e.eatQueue > 0) {
+        e.eatQueue--;
+        startEat(e);
+      } else {
+        e.eat = null;
+      }
     }
   }
 
@@ -180,24 +203,11 @@
     const waitingFood = holdingCookie();
     for (let i = entries.length - 1; i >= 0; i--) {
       const e = entries[i];
-      const pauseClose = e.kind === 'ghost' && e.phase === 'show' && (waitingFood || e.feeds.length > 0);
+      const pauseClose = e.kind === 'ghost' && e.phase === 'show' && (waitingFood || !!e.eat || e.eatQueue > 0);
       if (!pauseClose) e.t += dt;
       if (e.phase === 'show') e.floatT = (e.floatT || 0) + dt;
       if (e.pokeT > 0) e.pokeT = Math.max(0, e.pokeT - dt);
-
-      // 更新小幽灵柔和星尘吸收动画。
-      if (e.feeds && e.feeds.length) {
-        const pos = entryPos(e);
-        for (let j = e.feeds.length - 1; j >= 0; j--) {
-          const f = e.feeds[j];
-          f.t += dt;
-          if (!f.starFired && f.t >= 0.98 && pos) {
-            f.starFired = true;
-            spawnFeedStar(pos.cx, pos.iy);
-          }
-          if (f.t >= f.dur) e.feeds.splice(j, 1);
-        }
-      }
+      if (e.kind === 'ghost') updateGhostEat(e, dt);
 
       if (e.phase === 'open' && e.t >= OPEN_DUR) {
         e.phase = 'show';
@@ -209,11 +219,21 @@
           e.sparkT = Nest.rnd(1.2, 1.9);
           Nest.fx.sparkle(e.box.x + e.box.w / 2, e.box.y - 3, 1, 'back', 0.55);
         }
-        if (e.autoClose > 0 && !pauseClose && e.t >= e.autoClose) { closeEntry(e); Nest.emit('giftClosed', e.boxIdx); }
+        if (e.autoClose > 0 && !pauseClose && e.t >= e.autoClose) {
+          closeEntry(e);
+          Nest.emit('giftClosed', e.boxIdx);
+        }
       } else if (e.phase === 'close' && e.t >= CLOSE_DUR) {
         entries.splice(i, 1);
       }
     }
+  }
+
+  function ghostFrame(e) {
+    if (!e.eat) return Nest.img.ghost;
+    const t = e.eat.t;
+    const beat = t < EAT_BEATS[0] ? 0 : t < EAT_BEATS[1] ? 1 : t < EAT_BEATS[2] ? 2 : 3;
+    return Nest.img[`ghost_eat_${beat}`] || Nest.img.ghost;
   }
 
   function drawEntry(ctx, e) {
@@ -226,72 +246,18 @@
     Nest.light.draw(ctx, Nest.img[`gift_lid${boxIdx}_${beat}`], box.x - 2, box.y - 3, 1, Math.min(1, p * 2.5));
 
     if (pos && p > 0.15) {
-      const { im, ix, iy, cx: gcx, cy: gcy } = pos;
+      const { ix, iy } = pos;
+      const im = kind === 'ghost' ? ghostFrame(e) : pos.im;
       const vis = Math.min(1, (p - 0.15) / 0.85);
-      const feeding = kind === 'ghost' && e.feeds && e.feeds.length > 0;
-      let feedGlow = 0, feedBlush = 0;
-      if (feeding) {
-        for (const f of e.feeds) {
-          const u = Math.min(1, f.t / f.dur);
-          const env = Math.sin(u * Math.PI);
-          feedGlow = Math.max(feedGlow, env);
-          feedBlush = Math.max(feedBlush, env * 0.55);
-        }
-      }
-      const alpha = vis * (kind === 'ghost' ? (0.82 + feedGlow * 0.08) : 1);
+      const alpha = vis * (kind === 'ghost' ? (e.eat ? 0.90 : 0.82) : 1);
       const strength = SELF_LIT.includes(kind) ? 0.30 : (kind === 'ghost' ? 0.80 : 1);
-      // 裁切在盒口上沿，避免彩蛋弹出/收回时穿出礼盒正面。
+      // 裁切在盒口上沿防止彩蛋穿出礼盒正面。
       ctx.save();
       ctx.beginPath();
       ctx.rect(0, 0, 120, box.y + 1);
       ctx.clip();
       Nest.light.draw(ctx, im, ix, iy, strength, alpha);
-      if (feedBlush > 0.04) {
-        ctx.globalAlpha = feedBlush * 0.65;
-        ctx.fillStyle = '#E88A9A';
-        ctx.fillRect(ix + 1, iy + 3, 1, 1);
-        ctx.fillRect(ix + 3, iy + 3, 1, 1);
-      }
-      if (feedGlow > 0.04) {
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = feedGlow * 0.25;
-        const g = ctx.createRadialGradient(gcx, gcy, 0.5, gcx, gcy, 5.4);
-        g.addColorStop(0, 'rgba(246,214,134,0.85)');
-        g.addColorStop(1, 'rgba(230,196,120,0)');
-        ctx.fillStyle = g;
-        ctx.fillRect(gcx - 6, gcy - 6, 12, 12);
-      }
       ctx.restore();
-
-      // 饼干从触碰/落点直接汇入小幽灵中心，并化为柔金星尘环绕吸收。
-      if (feeding) {
-        const cookieIm = Nest.img.cookie_one;
-        for (const f of e.feeds) {
-          if (f.t < 0.36) {
-            const fp = Nest.easeIO(Math.min(1, f.t / 0.32));
-            const dist = Math.hypot(f.sx - gcx, f.sy - gcy);
-            const arc = dist > 3 ? Math.sin(fp * Math.PI) * Math.min(1.6, dist * 0.18) : 0;
-            const cx = Nest.lerp(f.sx, gcx, fp);
-            const cy = Nest.lerp(f.sy, gcy, fp) - arc;
-            const ca = f.t < 0.14 ? 1 : Math.max(0, 1 - (f.t - 0.14) / 0.22);
-            Nest.light.draw(ctx, cookieIm, Math.round(cx - 1.5), Math.round(cy - 1.5), 1, ca);
-          }
-          if (f.t >= 0.14 && f.t < 1.06) {
-            const fp = (f.t - 0.14) / 0.92;
-            const ma = Math.sin(fp * Math.PI) * 0.86;
-            ctx.globalAlpha = ma;
-            for (const m of f.motes) {
-              const ang = m.a0 + fp * Math.PI * 1.55;
-              const r = m.r0 * (1 - Nest.easeIO(fp) * 0.92);
-              const mx = gcx + Math.cos(ang) * r;
-              const my = gcy + Math.sin(ang) * r * 0.65;
-              ctx.fillStyle = Nest.light.tint(m.col, mx, my, 0.15);
-              ctx.fillRect(Math.round(mx), Math.round(my), 1, 1);
-            }
-            ctx.globalAlpha = 1;
-          }
-        }
-      }
     }
   }
 

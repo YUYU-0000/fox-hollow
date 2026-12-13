@@ -1,4 +1,4 @@
-// 餐具特效，含玻璃壶续杯，落盘补饼干和曲奇进爪弧线。
+// 餐具续杯与落盘补饼干特效模块。
 (() => {
   const { easeOut, easeIO, lerp } = Nest;
 
@@ -67,7 +67,7 @@
       } else {
         plate.ox = 0;
       }
-      // 缺几块就逐块错峰落入盘中，避免 1 块落下突然变成 3 块。
+      // 缺几块便逐块错峰落盘。
       const nextLandAt = 0.22 + plateRefill.added * 0.16 + 0.22;
       if (plateRefill.added < plateRefill.need && plateRefill.t >= nextLandAt) {
         plateRefill.added++;
@@ -173,7 +173,7 @@
       ctx.globalAlpha = 1;
     }
 
-    // 先画玻璃外壳，再画随进度下降的可可液面。
+    // 先画玻璃外壳再画液面。
     jctx.clearRect(0, 0, 8, 6);
     jctx.globalAlpha = 1;
     jctx.drawImage(Nest.img.cocoa_jug_shell, 0, 0);
@@ -213,14 +213,9 @@
     }
   }
 
-  function drawOverlay(ctx, mug) {
-    drawJug(ctx, mug);
-    drawScoops(ctx);
-  }
-
   Nest.foodFx = {
     isPlateBusy, isMugBusy, hasScoops,
     startPlateRefill, cancelPlate, startMugRefill, cancelMug,
-    scoopToPaws, cancelScoops, update, drawMug, drawPlateExtra, drawJug, drawScoops, drawOverlay,
+    scoopToPaws, cancelScoops, update, drawMug, drawPlateExtra, drawJug, drawScoops,
   };
 })();

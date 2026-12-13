@@ -1,4 +1,4 @@
-// 狐狸日常节奏，常规动作，点戳互动与环境事件响应。
+// 狐狸日常动作与环境响应模块。
 (() => {
   const { rnd, clamp } = Nest;
   const { X_MIN, X_MAX, Y_BACK, Y_FRONT } = Nest.Fox.AREA;

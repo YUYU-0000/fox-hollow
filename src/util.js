@@ -1,4 +1,4 @@
-// 基础工具，含随机，缓动，混入，存档，事件总线和定时器。
+// 随机缓动混入存档与定时器基础工具。
 (() => {
   Nest.rnd = (a, b) => a + Math.random() * (b - a);
   Nest.clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));

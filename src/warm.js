@@ -1,4 +1,4 @@
-// 冷暖感知，夜冷缩围巾发抖与发光蘑菇烤暖状态存档。
+// 冷暖感知与蘑菇烤暖状态存档模块。
 (() => {
   const { clamp } = Nest;
   const store = Nest.store('hollow.form');

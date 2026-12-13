@@ -1,7 +1,7 @@
-# 窗外 24 小时天空，远山雪松，日月星光，窗棂与遮罩图层生成模块。
+# 窗外天空与动态景物贴图生成模块。
 from PIL import Image
 
-from palette import hx
+from palette import hx, rows_to_rgba
 import room
 
 GX0, GY0, GX1, GY1 = room.WIN_GLASS
@@ -184,15 +184,71 @@ def make_sky_mask():
     return im
 
 
-SKY_SPRITES = {
-    'sky_sun':    make_sky_sun,
-    'sky_moon':   make_sky_moon,
-    'sky_stars0': lambda: make_sky_stars(0),
-    'sky_stars1': lambda: make_sky_stars(1),
-    'sky_bars':   make_sky_bars,
-    'sky_frost':  make_sky_frost,
-    'sky_mask':   make_sky_mask,
+# 窗外云朵四时段色表与形状。
+CLOUD_BIG = (
+    '..TTTT...',
+    '.TMMMMMT.',
+    'TMMMMMMMT',
+    '.BBBBBBB.',
+)
+CLOUD_SMALL = (
+    '.TT..',
+    'TMMMT',
+    '.BBB.',
+)
+CLOUD_TONES = {
+    'night': {'T': '#566494', 'M': '#323E6A', 'B': '#222C52'},
+    'dawn':  {'T': '#FCE2D6', 'M': '#EBB6BA', 'B': '#C892AE'},
+    'day':   {'T': '#FFFFFF', 'M': '#F6FAFE', 'B': '#D6E6F4'},
+    'dusk':  {'T': '#FFE0B2', 'M': '#F2B298', 'B': '#CC8A8C'},
 }
+
+
+def make_sky_cloud(shape, tone):
+    return rows_to_rgba(shape, CLOUD_TONES[tone])
+
+
+# 窗外大雁扇翅两帧贴图。
+BIRD_UP = ('t.t', '.b.')
+BIRD_FLAT = ('tbt', '...')
+BIRD_PALS = {
+    'day':  {'b': '#3E384A', 't': '#544C62'},
+    'dusk': {'b': '#523C54', 't': '#6C506E'},
+}
+
+
+def make_sky_bird(tone, up):
+    return rows_to_rgba(BIRD_UP if up else BIRD_FLAT, BIRD_PALS[tone])
+
+
+# 窗外流星斜尾贴图。
+def make_sky_meteor():
+    rows = (
+        '..cd',
+        'ab..',
+    )
+    pal = {'a': '#FFFFFF', 'b': '#FFF4C8', 'c': '#E8DCA8', 'd': '#B8B08C'}
+    return rows_to_rgba(rows, pal)
+
+
+SKY_SPRITES = {
+    'sky_sun':         make_sky_sun,
+    'sky_moon':        make_sky_moon,
+    'sky_stars0':      lambda: make_sky_stars(0),
+    'sky_stars1':      lambda: make_sky_stars(1),
+    'sky_bars':        make_sky_bars,
+    'sky_frost':       make_sky_frost,
+    'sky_mask':        make_sky_mask,
+    'sky_meteor':      make_sky_meteor,
+    'sky_bird_day_0':  lambda: make_sky_bird('day', True),
+    'sky_bird_day_1':  lambda: make_sky_bird('day', False),
+    'sky_bird_dusk_0': lambda: make_sky_bird('dusk', True),
+    'sky_bird_dusk_1': lambda: make_sky_bird('dusk', False),
+}
+
+for _ct in CLOUD_TONES:
+    SKY_SPRITES[f'sky_cloud_big_{_ct}'] = (lambda t=_ct: make_sky_cloud(CLOUD_BIG, t))
+    SKY_SPRITES[f'sky_cloud_small_{_ct}'] = (lambda t=_ct: make_sky_cloud(CLOUD_SMALL, t))
 
 for _si, _stop in enumerate(SKY_STOPS):
     SKY_SPRITES[f'sky_bg{_si}'] = (lambda s=_stop: make_sky_bg(s))

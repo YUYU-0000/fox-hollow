@@ -1,4 +1,4 @@
-// 树桩小窝作息，清醒值，午睡与夜间打扰烦躁唤醒。
+// 树桩小窝作息与唤醒过渡模块。
 (() => {
   const { rnd } = Nest;
   const SPOT = Nest.room.SPOT;
@@ -49,7 +49,7 @@
       this.pendingWakeClear = true;
     }
 
-    // 被叫醒或自然转醒时的“脑袋加载中”发呆迷糊过渡帧。
+    // 醒来时的脑袋加载中迷糊过渡帧。
     wakeSteps(opts = {}) {
       const { fromSleep = true, emote = 'question', annoyed = false, yawn = true, loadDur = 3.2 } = opts;
       const steps = fromSleep
@@ -187,7 +187,7 @@
       if (this.wasSleepTime === null) {
         this.wasSleepTime = inSleep;
       } else if (!this.wasSleepTime && inSleep) {
-        // 从清醒自然进入入睡时段时先过渡到犯困，避免瞬间回窝。
+        // 刚进入入睡时段先过渡到犯困。
         this.wasSleepTime = true;
         if (!this.sleeping() && this.alert <= SLEEP) this.alert = rnd(60, 68);
       } else {
@@ -229,7 +229,7 @@
       return false;
     }
 
-    // 刚醒来的“脑袋加载中”发呆迷糊阶段。
+    // 刚醒来的发呆迷糊阶段。
     woozyDaze() {
       const steps = [
         { img: 'drowsy_0', d: rnd(0.75, 1.05), fn: () => this.showGroggyLoad(3.2) },
@@ -248,7 +248,7 @@
       this.play(steps, () => this.idle(rnd(0.6, 1.1)));
     }
 
-    // 迷糊褪去、轻轻理毛彻底清醒。
+    // 迷糊褪去后理毛彻底清醒。
     wakeClear() {
       this.play([
         { img: 'drowsy_0', d: 0.30 },

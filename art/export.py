@@ -68,6 +68,8 @@ def export_fox_and_props():
 
     for k in props.PROPS:
         props.get_prop(k).save(os.path.join(ASSETS_DIR, f'{k}.png'))
+    for k in props.GHOST_EAT_SPRITES:
+        props.get_prop(k).save(os.path.join(ASSETS_DIR, f'{k}.png'))
 
     scale = 8
     pad = 12

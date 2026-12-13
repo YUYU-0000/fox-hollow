@@ -1,4 +1,4 @@
-// 窗口拖边，右键菜单与异常记录面板。
+// 窗口拖边右键菜单与日志面板模块。
 (() => {
   const desk = window.desk;
   if (!desk) return;

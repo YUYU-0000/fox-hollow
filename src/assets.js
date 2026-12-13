@@ -32,9 +32,30 @@ window.Nest = {};
   ];
   const FOX = [...POSES, ...HELD].map((p) => `fox_${p}`);
   const PROPS = ['cat', 'butterfly', 'apple', 'bell', 'star', 'feather', 'ghost', 'sparkles'];
+  const GHOST_EAT = ['ghost_eat_0', 'ghost_eat_1', 'ghost_eat_2', 'ghost_eat_3'];
   const TOYS = ['book_closed', 'book_open', 'camera', 'polaroid'];
   const SCARVES = ['plum', 'oat', 'red', 'blue'];
-  const ROOM_FX = ['tree_star0', 'tree_star1', 'gh_lit'];
+  const ROOM_FX = [
+    'tree_star0', 'tree_star1', 'gh_lit', 'curtain_open_mask',
+    'cam_flash_0', 'cam_flash_1',
+    'steam_0', 'steam_1', 'steam_2',
+    'spore_0', 'spore_1',
+    'needle_0', 'needle_1',
+  ];
+  const FX_ICONS = [
+    'fx_heart', 'fx_z', 'fx_exclaim', 'fx_exclaim_red', 'fx_question',
+    'fx_dots', 'fx_tilde', 'fx_angry', 'fx_star', 'fx_star_gold',
+    'fx_star_pale', 'fx_star_amber', 'fx_note', 'fx_sweat',
+    'fx_loading_0', 'fx_loading_1', 'fx_loading_2', 'fx_loading_3',
+  ];
+  const SKY_EXTRA = [
+    'sky_sun', 'sky_moon', 'sky_stars0', 'sky_stars1', 'sky_bars', 'sky_frost', 'sky_mask', 'sky_meteor',
+    'sky_bird_day_0', 'sky_bird_day_1', 'sky_bird_dusk_0', 'sky_bird_dusk_1',
+    'sky_cloud_big_night', 'sky_cloud_small_night',
+    'sky_cloud_big_dawn', 'sky_cloud_small_dawn',
+    'sky_cloud_big_day', 'sky_cloud_small_day',
+    'sky_cloud_big_dusk', 'sky_cloud_small_dusk',
+  ];
   const FOOD = [
     'cocoa_2', 'cocoa_1', 'cocoa_0',
     'plate_3', 'plate_2', 'plate_1', 'plate_0',
@@ -50,12 +71,10 @@ window.Nest = {};
     }
   }
   for (const f of FOX) names.push(f, `${f}_rim`);
-  for (const p of PROPS) names.push(p);
   for (let b = 0; b < 4; b++) for (let k = 0; k < 3; k++) names.push(`gift_lid${b}_${k}`);
   for (const s of SCARVES) names.push(`stump_scarf_${s}`);
   for (let s = 0; s < 11; s++) names.push(`sky_bg${s}`, `sky_land${s}`);
-  names.push('sky_sun', 'sky_moon', 'sky_stars0', 'sky_stars1', 'sky_bars', 'sky_frost', 'sky_mask');
-  names.push(...ROOM_FX, ...FOOD, ...TOYS);
+  names.push(...PROPS, ...GHOST_EAT, ...SKY_EXTRA, ...ROOM_FX, ...FX_ICONS, ...FOOD, ...TOYS);
 
   const img = {};
   function load(name) {

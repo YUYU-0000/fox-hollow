@@ -1,4 +1,4 @@
-// 像素精灵缩放，单像素外描边与毛边着色缓存。
+// 像素精灵缩放与毛边着色缓存模块。
 (() => {
   const rimCache = new Map();
   const scaledCache = new Map();
