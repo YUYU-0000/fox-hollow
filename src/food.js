@@ -24,9 +24,10 @@
   const food = { mug, plate, floor, carry: null, refillDay: 0, feedAt: () => false };
 
   const clampCookieX = (x) => clamp(x, B.wallL + 1, B.wallR - 2);
+  const cookieOnSurfX = (x, s) => x >= s.x0 + 1 && x <= s.x1 - 1;
   function landingY(x, y) {
     for (const s of P.surfaces(false)) {
-      if (x >= s.x0 && x <= s.x1 && y <= s.top + 1) return s.top - 1;
+      if (cookieOnSurfX(x, s) && y <= s.top - 0.5) return s.top - 1;
     }
     if (P.onRugX(x) && y <= RUG.y) return RUG.y - 1;
     return Math.min(B.floorMax - 1, P.floorAt(x, y, 1.5));
@@ -36,10 +37,48 @@
     const cx = clampCookieX(x);
     const cy = rest ? clamp(y, B.shelf.top - 1, B.floorMax - 1) : y;
     const c = P.create('cookie', 3, 3, cx, cy, {
-      vx, vy, rest, state: rest ? 'rest' : 'fall', at: landingY(cx, cy), fade: 1, fading: false,
+      vx, vy, rest, state: rest ? 'rest' : 'fall', at: landingY(cx, cy), fade: 1, fading: false, nudges: 0,
     });
     c.center = function center() { return { x: this.x, y: this.y }; };
     return c;
+  }
+
+  // 查找落点处是否已有静止饼干重叠，避免两块饼干堆叠悬空。
+  function findCookieOverlap(c, tx, ty) {
+    return floor.find((o) => o !== c && o.rest && !o.fading
+      && Math.abs(o.x - tx) < 3.4 && Math.abs(o.y - ty) < 2.2) || null;
+  }
+
+  // 查找下落途中刚触碰到的下方静止饼干（用于首次触碰立刻顺滑弹开，不卡顿）。
+  function findHitCookie(c) {
+    return floor.find((o) => o !== c && o.rest && !o.fading
+      && Math.abs(o.x - c.x) < 3.4 && c.y >= o.y - 2.4 && c.y <= o.y + 1.4) || null;
+  }
+
+  // 寻找同一台面/地板上最近的空位（用于多次弹开仍拥挤时的安全落位）。
+  function findFreeCookieX(c, tx, ty, minX, maxX) {
+    for (let step = 1; step <= 8; step++) {
+      for (const dir of [1, -1]) {
+        const cand = clamp(tx + dir * step * 3.5, minX, maxX);
+        if (!findCookieOverlap(c, cand, ty)) return cand;
+      }
+    }
+    return clamp(tx, minX, maxX);
+  }
+
+  // 选一个有空位的一侧直接弹开。
+  function pickDeflectDir(c, o, minX, maxX) {
+    if (Math.abs(c.x - o.x) >= 0.4) {
+      const d = Math.sign(c.x - o.x);
+      if ((d < 0 && o.x - minX >= 4.5) || (d > 0 && maxX - o.x >= 4.5)) return d;
+      return -d;
+    }
+    const leftRoom = o.x - minX, rightRoom = maxX - o.x;
+    const leftFree = leftRoom >= 4.5 && !findCookieOverlap(c, o.x - 5.5, o.y);
+    const rightFree = rightRoom >= 4.5 && !findCookieOverlap(c, o.x + 5.5, o.y);
+    if (leftFree && !rightFree) return -1;
+    if (rightFree && !leftFree) return 1;
+    return rightRoom >= leftRoom ? 1 : -1;
   }
 
   function addFloorCookie(x, y, vx = 0, vy = 0, rest = false) {
@@ -180,7 +219,8 @@
       },
       throwAt(x, y, vx, vy) {
         P.still(c);
-        c.x = x; c.y = y;
+        c.x = clampCookieX(x);
+        c.y = clamp(y, B.ceil, B.floorMax - 1);
         if (food.feedAt(x, y)) {
           const idx = floor.indexOf(c);
           if (idx >= 0) floor.splice(idx, 1);
@@ -189,14 +229,16 @@
         }
         c.state = 'fall';
         c.rest = false;
+        c.nudges = 0;
         c.vx = clamp(vx * 0.60, -95, 95);
         c.vy = clamp(vy * 0.55, -110, 110);
-        c.at = landingY(clampCookieX(x), y);
+        c.at = landingY(c.x, c.y);
       },
       poke() {
         if (c.state !== 'rest') return;
         c.state = 'fall';
         c.rest = false;
+        c.nudges = 0;
         c.vx = rnd(-20, 20);
         c.vy = -42;
         c.at = landingY(c.x, c.y);
@@ -285,11 +327,26 @@
     if (food.takeOne()) addFloorCookie(plate.x + 2.5, plate.y + 1, rnd(-16, 16), -14, false);
   }
 
+  let ghostHover = 0;
+
   function updateCookies(dt, hand) {
     if (food.carry) {
       const k = Math.min(1, dt * 18);
       food.carry.x += (hand.x - food.carry.x) * k;
       food.carry.y += (hand.y - food.carry.y) * k;
+      // 手拿饼干悬停在小幽灵附近 0.25s 自动喂食消除。
+      if (Nest.gifts && Nest.gifts.canFeed && Nest.gifts.canFeed(food.carry.x, food.carry.y)) {
+        ghostHover += dt;
+        if (ghostHover >= 0.24) {
+          const carried = food.takeCarry();
+          ghostHover = 0;
+          if (carried) Nest.gifts.feedCookie(carried.x, carried.y);
+        }
+      } else {
+        ghostHover = 0;
+      }
+    } else {
+      ghostHover = 0;
     }
     for (let i = floor.length - 1; i >= 0; i--) {
       const c = floor[i];
@@ -298,7 +355,21 @@
         if (c.fade <= 0) { floor.splice(i, 1); save(); }
         continue;
       }
-      if (c.state === 'held') { P.follow(c, hand.x, hand.y, dt); c.x = hand.x; c.y = hand.y; continue; }
+      if (c.state === 'held') {
+        if (!hand.holding || hand.holding.item !== c) {
+          c.state = 'fall';
+          c.rest = false;
+          c.nudges = 0;
+          c.vx = 0;
+          c.vy = 6;
+          c.at = landingY(clampCookieX(c.x), c.y);
+        } else {
+          P.follow(c, hand.x, hand.y, dt);
+          c.x = hand.x;
+          c.y = hand.y;
+          continue;
+        }
+      }
       P.relax(c, dt);
       if (c.rest) continue;
       const beforeY = c.y;
@@ -308,17 +379,50 @@
       if (c.x < B.wallL + 1 || c.x > B.wallR - 2) { c.x = clampCookieX(c.x); c.vx = -c.vx * 0.45; }
       if (c.y < B.ceil && c.vy < 0) { c.y = B.ceil; c.vy = -c.vy * 0.45; }
 
-      let surfTop = null;
+      let surf = null;
       if (c.vy > 0) {
         for (const s of P.surfaces(false)) {
-          if (c.x >= s.x0 && c.x <= s.x1 && beforeY <= s.top + 2 && c.y >= s.top - 1) { surfTop = s.top; break; }
+          if (cookieOnSurfX(c.x, s) && beforeY <= s.top && c.y >= s.top - 1) { surf = s; break; }
         }
       }
-      const onRug = surfTop == null && P.onRugX(c.x) && beforeY <= RUG.y + 0.5 && c.at <= RUG.y;
-      const targetY = surfTop != null ? surfTop - 1 : (onRug ? RUG.y - 1 : Math.min(B.floorMax - 1, P.floorAt(c.x, Math.max(c.at, c.y), 1.5)));
+      const onRug = surf == null && P.onRugX(c.x) && beforeY <= RUG.y + 0.5 && c.at <= RUG.y;
+      const floorTarget = Math.min(B.floorMax - 1, P.floorAt(c.x, c.at, 1.5));
+      const targetY = surf != null ? surf.top - 1 : (onRug ? RUG.y - 1 : floorTarget);
+
+      // 下落途中一碰到另一块静止饼干，立刻顺势自然弹开，绝不先卡住再挪动。
+      if (c.vy > 0) {
+        const hitCookie = findHitCookie(c);
+        if (hitCookie && (c.nudges || 0) < 3) {
+          const minX = surf ? surf.x0 + 1 : B.wallL + 1;
+          const maxX = surf ? surf.x1 - 1 : B.wallR - 2;
+          const dir = pickDeflectDir(c, hitCookie, minX, maxX);
+          const hitVy = Math.max(c.vy, 50);
+          c.y = Math.min(c.y, hitCookie.y - 1.5);
+          c.vx = dir * clamp(20 + hitVy * 0.09, 22, 33);
+          c.vy = -clamp(hitVy * 0.30, 30, 44);
+          c.nudges = (c.nudges || 0) + 1;
+          Nest.fx.crumb(c.x, c.y, hitCookie.y + 1, 1);
+          continue;
+        }
+      }
+
       if (c.vy > 0 && c.y >= targetY) {
         const hitVy = c.vy;
         c.y = targetY;
+        const hitOther = findCookieOverlap(c, c.x, targetY);
+        if (hitOther) {
+          const minX = surf ? surf.x0 + 1 : B.wallL + 1;
+          const maxX = surf ? surf.x1 - 1 : B.wallR - 2;
+          if ((c.nudges || 0) < 3) {
+            const dir = pickDeflectDir(c, hitOther, minX, maxX);
+            c.nudges = (c.nudges || 0) + 1;
+            c.vx = dir * clamp(20 + hitVy * 0.09, 22, 33);
+            c.vy = -clamp(Math.max(hitVy, 50) * 0.30, 30, 44);
+            Nest.fx.crumb(c.x, c.y - 1, targetY + 1, 1);
+            continue;
+          }
+          c.x = findFreeCookieX(c, c.x, targetY, minX, maxX);
+        }
         if (hitVy > 52) {
           c.vy = -hitVy * (onRug ? 0.24 : 0.28);
           c.vx *= 0.52;
@@ -327,6 +431,7 @@
         }
         if (onRug) { c.oy = clamp(hitVy * 0.008, 0.55, 0.95); c.ovy = 0; }
         c.vx = c.vy = 0;
+        c.nudges = 0;
         c.rest = true;
         c.state = 'rest';
         if (c.y >= B.floorMin - 2) Nest.emit('cookieLanded', c);

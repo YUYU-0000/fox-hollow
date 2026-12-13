@@ -14,6 +14,7 @@
   const clickHooks = [];
   const cancelHooks = [];
   const hand = { x: 0, y: 0, holding: null, trail: [], press: null, pending: null };
+  let downId = null;
 
   hand.addHandles = (...items) => { for (const h of items.flat()) sources.push(h); };
   hand.onDown = (fn) => { downHooks.push(fn); };
@@ -37,6 +38,7 @@
   }
 
   hand.down = (x, y) => {
+    if (hand.holding) hand.cancel();
     hand.x = x; hand.y = y;
     for (const fn of downHooks) if (fn(x, y)) return true;
     const dist = (h) => { const c = h.center(); return Math.hypot(c.x - x, c.y - y); };
@@ -101,14 +103,27 @@
   };
   cvs.addEventListener('pointerdown', (ev) => {
     if (ev.button !== 0 || Nest.onEdge(ev)) return;
+    downId = ev.pointerId;
     hand.down(...toCanvas(ev));
     cvs.setPointerCapture(ev.pointerId);
   });
   cvs.addEventListener('pointermove', (ev) => hand.move(...toCanvas(ev)));
-  cvs.addEventListener('pointerup', (ev) => { if (ev.button === 0) hand.up(); });
-  cvs.addEventListener('pointercancel', () => hand.cancel());
-  cvs.addEventListener('lostpointercapture', () => hand.cancel());
-  window.addEventListener('blur', () => hand.cancel());
+  cvs.addEventListener('pointerup', (ev) => {
+    if (ev.button !== 0) return;
+    if (downId === ev.pointerId) downId = null;
+    hand.up();
+  });
+  cvs.addEventListener('pointercancel', (ev) => {
+    if (downId === ev.pointerId) downId = null;
+    hand.cancel();
+  });
+  cvs.addEventListener('lostpointercapture', (ev) => {
+    if (downId === ev.pointerId) {
+      downId = null;
+      hand.cancel();
+    }
+  });
+  window.addEventListener('blur', () => { downId = null; hand.cancel(); });
 
   Nest.hand = hand;
 })();

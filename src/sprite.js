@@ -192,6 +192,7 @@
     rcx.putImageData(rimData, 0, 0);
     rcv.src = `${key}|rim`;
     cv.scaledRim = rcv;
+    cv.fox = im.fox;
     cv.footY = maxOutY >= 0 ? maxOutY + 1 + origPad : bh - 1;
     scaledCache.set(key, cv);
     return cv;

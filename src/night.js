@@ -54,7 +54,7 @@
       const { fromSleep = true, emote = 'question', annoyed = false, yawn = true, loadDur = 3.2 } = opts;
       const steps = fromSleep
         ? [
-          { img: 'sleep_0', d: 0.30, wig: 0.5 },
+          { img: 'sleep_0', d: 0.30, sq: 0.8 },
           { img: 'drowsy_1', d: 0.62, sq: 0.9, fn: () => this.showGroggyLoad(loadDur) },
         ]
         : [{ img: 'drowsy_1', d: 0.55, sq: annoyed ? 1.4 : 1.2, fn: () => this.showGroggyLoad(loadDur) }];
@@ -248,15 +248,15 @@
       this.play(steps, () => this.idle(rnd(0.6, 1.1)));
     }
 
-    // 迷糊褪去、甩甩头彻底清醒。
+    // 迷糊褪去、轻轻理毛彻底清醒。
     wakeClear() {
       this.play([
         { img: 'drowsy_0', d: 0.30 },
         { img: 'drowsy_1', d: 0.22 },
-        { img: 'settle_0', d: 0.15, wig: 0.6 },
-        { img: 'settle_1', d: 0.15, wig: 0.6 },
+        { img: 'settle_0', d: 0.16 },
+        { img: 'settle_1', d: 0.16 },
         { img: 'sit_1', d: 0.16 },
-        { img: 'sit_0', d: 0.35, sq: 1.2 },
+        { img: 'sit_0', d: 0.35, sq: 1.0 },
       ], () => this.idle(rnd(0.4, 0.8)));
     }
 

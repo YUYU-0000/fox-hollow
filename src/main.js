@@ -14,7 +14,7 @@
   Nest.hand.addHandles(fox, Nest.food.handles, Nest.book.handle, Nest.camera.handle, () => Nest.food.cookieHandles());
   Nest.hand.onClick((x, y) => Nest.gifts.click(x, y));
   Nest.hand.onClick((x, y) => Nest.room.click(x, y));
-  Nest.food.feedAt = (x, y) => fox.takeCookie(x, y);
+  Nest.food.feedAt = (x, y) => Nest.gifts.feedCookie(x, y) || fox.takeCookie(x, y);
 
   Nest.on('meteor', () => fox.meteor());
   Nest.on('mush', (bright) => fox.mushChanged(bright));

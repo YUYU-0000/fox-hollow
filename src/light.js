@@ -10,7 +10,8 @@
     dusk:  [0.80, 0.78, 0.88],
     night: [0.36, 0.39, 0.56],
   };
-  const WARM_RIM = '#FFCE86';
+  const WARM_RIM = '#FFB44C';
+  const DAY_RIM = '#FFC266';
 
   function ambFor(time, litK, openK) {
     const aL = AMB_LIT[time], aD = AMB_DIM[time];
@@ -73,8 +74,65 @@
     return o;
   }
 
+  // 狐狸专用干净着色：保留深色描边与眼睛的澄澈对比，避免暖光发灰发脏，并随昼夜轻微调和描边色相。
+  function litFox(im, x, y, strength) {
+    const { warm, m } = at(x, y);
+    const dark = Nest.room.darkness();
+    // 夜间稍抬暖红并轻压冷灰，让橙毛保持温润琥珀感而不发褐发脏。
+    const mr = Math.min(1.06, 1 + (m[0] - 1) * strength * 0.86 + dark * 0.04);
+    const mg = Math.min(1.05, 1 + (m[1] - 1) * strength * 0.92 + dark * 0.01);
+    const mb = Math.min(1.04, 1 + (m[2] - 1) * strength * 0.96);
+    const wGlow = warm * 0.26 * strength * (0.45 + 0.55 * dark);
+
+    const { cv: tmp, ctx: tctx } = scratch(im.width, im.height);
+    tctx.globalCompositeOperation = 'source-over';
+    tctx.clearRect(0, 0, im.width, im.height);
+    tctx.drawImage(im, 0, 0);
+    const id = tctx.getImageData(0, 0, im.width, im.height);
+    const d = id.data;
+    const clamp255 = (v) => (v < 0 ? 0 : v > 255 ? 255 : Math.round(v));
+
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] === 0) continue;
+      let r = d[i], g = d[i + 1], b = d[i + 2];
+      // 眼睛与鼻尖（#1C1C28）：仅做极轻环境微调，永不被暖雾洗白。
+      if (r === 28 && g === 28 && b === 40) {
+        d[i] = clamp255(r * (0.75 + 0.25 * mr));
+        d[i + 1] = clamp255(g * (0.75 + 0.25 * mg));
+        d[i + 2] = clamp255(b * (0.78 + 0.22 * mb));
+        continue;
+      }
+      // 外描边（#5A2A12）：保持高饱和暖栗棕，随昼夜柔和转向暖红棕/夜梅褐，不发黑也不发灰发脏。
+      if (r === 90 && g === 42 && b === 18) {
+        const wOut = warm * 0.30;
+        const nightShift = dark * Math.max(0, 1 - warm * 1.15);
+        r = (108 + 20 * wOut - 28 * nightShift) * (0.76 + 0.24 * mr);
+        g = (52 + 10 * wOut - 18 * nightShift) * (0.74 + 0.26 * mg);
+        b = (26 + 3 * wOut + 12 * nightShift) * (0.76 + 0.24 * mb);
+        d[i] = clamp255(r);
+        d[i + 1] = clamp255(g);
+        d[i + 2] = clamp255(b);
+        continue;
+      }
+      // 毛色、奶油白脸颊与围巾：用柔亮暖金提色代替不透明雾盖，保持清透饱和度。
+      if (wGlow > 0.005) {
+        const lum = (r * 0.299 + g * 0.587 + b * 0.114) / 255;
+        const k = wGlow * (0.45 + 0.55 * lum);
+        r = r + (255 - r) * k * 0.78;
+        g = g + (206 - g) * k * 0.62;
+        b = b + (120 - b) * k * 0.28;
+      }
+      d[i] = clamp255(r * mr);
+      d[i + 1] = clamp255(g * mg);
+      d[i + 2] = clamp255(b * mb);
+    }
+    tctx.putImageData(id, 0, 0);
+    return tmp;
+  }
+
   // 贴图光照着色。
   function lit(im, x, y, strength = 1) {
+    if (im && im.fox) return litFox(im, x, y, strength);
     const { warm, m } = at(x, y);
     const w = warm * 0.48 * strength;
     const mr = 1 + (m[0] - 1) * strength;
@@ -120,18 +178,29 @@
     return `rgb(${Math.min(255, Math.round(r * mr))},${Math.min(255, Math.round(g * mg))},${Math.min(255, Math.round(b * mb))})`;
   }
 
-  // 狐狸受光毛边反光采样。
+  // 暖棕/夜梅色地面投影，替代灰黑纯色避免在奶油地毯与木板上发脏。
+  function shadowColor(alpha) {
+    const dark = Nest.room.darkness();
+    const r = Math.round(62 - 34 * dark);
+    const g = Math.round(30 - 14 * dark);
+    const b = Math.round(18 + 18 * dark);
+    return `rgba(${r},${g},${b},${alpha})`;
+  }
+
+  // 狐狸受光毛边反光采样：随环境暗度柔和浮现清透暖金反光，白天克制不泛白结壳。
   function rimAt(x, y) {
     const R = Nest.room;
+    const dark = R.darkness();
+    const envMul = 0.32 + 0.68 * dark;
     const fx = x, fy = y - 6;
     const dm = Math.min(Math.hypot(fx - 37, (fy - 77) * 1.15), Math.hypot(fx - 10, (fy - 78) * 1.15));
     const dt = Math.hypot(fx - 101, fy - 36);
     const dg = Math.hypot(fx - 60.5, (fy - 39.5) * 1.05);
-    const warmRim = Math.min(0.42, Math.max(0, 1 - dm / 34) * (0.05 + 0.37 * R.mushK));
-    const treeRim = Math.min(0.32, Math.max(0, 1 - dt / 32) * 0.32) * R.treeK;
-    const ghRim = Math.min(0.30, Math.max(0, 1 - dg / 22) * 0.30) * R.ghGlow();
-    return { k: Math.max(warmRim, treeRim, ghRim), color: WARM_RIM };
+    const warmRim = Math.min(0.28, Math.max(0, 1 - dm / 32) * (0.04 + 0.26 * R.mushK));
+    const treeRim = Math.min(0.22, Math.max(0, 1 - dt / 30) * 0.22) * R.treeK;
+    const ghRim = Math.min(0.22, Math.max(0, 1 - dg / 22) * 0.22) * R.ghGlow();
+    return { k: Math.max(warmRim, treeRim, ghRim) * envMul, color: dark > 0.35 ? WARM_RIM : DAY_RIM };
   }
 
-  Nest.light = { at, lit, draw, tint, rimAt };
+  Nest.light = { at, lit, draw, tint, shadowColor, rimAt };
 })();

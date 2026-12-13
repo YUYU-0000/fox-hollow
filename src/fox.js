@@ -653,19 +653,23 @@
         const px = Math.round(drawSrc.width * 0.5);
         const py = oyFrac >= 0.99 ? drawSrc.footY : Math.round(drawSrc.height * oyFrac);
         ctx.drawImage(litIm, -px, -py);
-        if (this.rimK > 0.03 && drawSrc.scaledRim && this.rimColor) {
+        if (this.rimK > 0.02 && drawSrc.scaledRim && this.rimColor) {
+          ctx.globalCompositeOperation = 'lighter';
           ctx.globalAlpha = this.rimK;
           ctx.drawImage(Nest.sprite.tintRim(drawSrc.scaledRim, this.rimColor), -px, -py);
           ctx.globalAlpha = 1;
+          ctx.globalCompositeOperation = 'source-over';
         }
       } else {
         const px = Math.round(w * 0.5);
         const py = Math.round(h * oyFrac);
         ctx.drawImage(litIm, -px, -py, w, h);
-        if (this.rimK > 0.03 && raw.rim && this.rimColor) {
+        if (this.rimK > 0.02 && raw.rim && this.rimColor) {
+          ctx.globalCompositeOperation = 'lighter';
           ctx.globalAlpha = this.rimK;
           ctx.drawImage(Nest.sprite.tintRim(raw.rim, this.rimColor), -px, -py, w, h);
           ctx.globalAlpha = 1;
+          ctx.globalCompositeOperation = 'source-over';
         }
       }
       ctx.restore();
@@ -700,13 +704,13 @@
         const p = this.heldPos();
         const ground = this.landFloor();
         const up = Math.max(0, ground - (this.y + 13));
-        ctx.fillStyle = `rgba(0,0,0,${Math.max(0.06, 0.26 - up / 80)})`;
+        ctx.fillStyle = Nest.light.shadowColor(Math.max(0.06, 0.24 - up / 80));
         ctx.fillRect(Math.round(p.x - this.wig) - 4, Math.round(ground), 8, 1);
         return;
       }
       const ground = this.state === 'fall' ? this.landFloor() : this.floor;
       const up = this.state === 'fall' ? Math.max(0, ground - this.y) : this.liftNow();
-      ctx.fillStyle = `rgba(0,0,0,${Math.max(0.06, 0.28 - up / 80)})`;
+      ctx.fillStyle = Nest.light.shadowColor(Math.max(0.06, 0.25 - up / 80));
       const half = Math.max(3, Math.round(5 - up / 22));
       ctx.fillRect(Math.round(this.x) - half, Math.round(ground), half * 2, 1);
     }
