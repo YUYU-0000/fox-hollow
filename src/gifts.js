@@ -15,7 +15,9 @@
   const DUST_COLS = ['#F0D27E', '#E6BF6E', '#EFE4C6', '#CAD9F2', '#EAC976'];
   const OPEN_DUR = 0.36;
   const CLOSE_DUR = 0.27;
-  const FLOAT_OMEGA = 1.55;
+  const FLOAT_OMEGA = 3.0;
+  const FLOAT_AMP = 1.5;
+  const FLOAT_BASE = 2.5;
   const FEED_DUR = 1.45;
   const FEED_DIST = 13;
 
@@ -27,7 +29,7 @@
   function closeEntry(e) {
     if (!e || e.phase === 'close') return;
     if (e.phase === 'show' && FLOAT_ITEMS.includes(e.kind)) {
-      e.closeBob = Math.sin((e.floatT || 0) * FLOAT_OMEGA) * 1.0;
+      e.closeBob = Math.sin((e.floatT || 0) * FLOAT_OMEGA) * FLOAT_AMP;
     } else {
       e.closeBob = 0;
     }
@@ -64,11 +66,11 @@
     const ease = Nest.easeOut(p);
     const isFloat = FLOAT_ITEMS.includes(e.kind);
     const bob = isFloat
-      ? (e.phase === 'show' ? Math.sin((e.floatT || 0) * FLOAT_OMEGA) * 1.0
+      ? (e.phase === 'show' ? Math.sin((e.floatT || 0) * FLOAT_OMEGA) * FLOAT_AMP
         : e.phase === 'close' ? (e.closeBob || 0) * ease : 0)
       : 0;
     const pokeLift = e.pokeT > 0 ? Math.sin((e.pokeT / 0.22) * Math.PI) * 1.5 : 0;
-    const hover = ease * (isFloat ? 2.0 : 1.0) + pokeLift + bob;
+    const hover = ease * (isFloat ? FLOAT_BASE : 1.0) + pokeLift + bob;
     const ix = Nest.clamp(Math.round(e.box.x + (e.box.w - im.width) / 2), 0, 120 - im.width);
     const iy = Math.round(e.box.y - im.height * (0.4 + 0.6 * ease) - hover);
     return { im, p, ease, ix, iy, w: im.width, h: im.height, cx: ix + im.width / 2, cy: iy + im.height / 2 };
@@ -123,14 +125,13 @@
   function click(x, y) {
     const cur = current();
     if (cur && cur.phase === 'show') {
-      const im = Nest.img[cur.kind];
-      if (im) {
-        const ix = Nest.clamp(Math.round(cur.box.x + (cur.box.w - im.width) / 2), 0, 120 - im.width);
-        const iy = cur.box.y - im.height - 2;
-        if (x >= ix - 2 && x <= ix + im.width + 2 && y >= iy - 2 && y <= iy + im.height + 2) {
+      const pos = entryPos(cur);
+      if (pos) {
+        const { ix, iy, w, h } = pos;
+        if (x >= ix - 2 && x <= ix + w + 2 && y >= iy - 2 && y <= iy + h + 2) {
           cur.pokeT = 0.22;
           keepOpen(2.4, cur.boxIdx);
-          Nest.fx.sparkle(ix + im.width / 2, iy + 1, 1, 'back', 0.65);
+          Nest.fx.sparkle(ix + w / 2, iy + 1, 1, 'back', 0.65);
           return true;
         }
       }
