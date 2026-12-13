@@ -334,8 +334,12 @@
       const k = Math.min(1, dt * 18);
       food.carry.x += (hand.x - food.carry.x) * k;
       food.carry.y += (hand.y - food.carry.y) * k;
-      // 手拿饼干悬停在小幽灵附近 0.25s 自动喂食消除。
-      if (Nest.gifts && Nest.gifts.canFeed && Nest.gifts.canFeed(food.carry.x, food.carry.y)) {
+      // 手拿饼干放到小幽灵身体任意部位直接进食；悬停在周围稍等也会自动喂食。
+      if (Nest.gifts && Nest.gifts.hitsBody && Nest.gifts.hitsBody(food.carry.x, food.carry.y)) {
+        const carried = food.takeCarry();
+        ghostHover = 0;
+        if (carried) Nest.gifts.feedCookie(carried.x, carried.y);
+      } else if (Nest.gifts && Nest.gifts.canFeed && Nest.gifts.canFeed(food.carry.x, food.carry.y)) {
         ghostHover += dt;
         if (ghostHover >= 0.24) {
           const carried = food.takeCarry();
@@ -367,6 +371,14 @@
           P.follow(c, hand.x, hand.y, dt);
           c.x = hand.x;
           c.y = hand.y;
+          // 拖着地板饼干放到小幽灵身体任意部位，立刻直接进食，不用特定移到它前面。
+          if (Nest.gifts && Nest.gifts.hitsBody && Nest.gifts.hitsBody(c.x, c.y) && Nest.gifts.feedCookie(c.x, c.y)) {
+            floor.splice(i, 1);
+            hand.holding = null;
+            hand.trail.length = 0;
+            save();
+            continue;
+          }
           continue;
         }
       }
@@ -378,6 +390,11 @@
       c.y += c.vy * dt;
       if (c.x < B.wallL + 1 || c.x > B.wallR - 2) { c.x = clampCookieX(c.x); c.vx = -c.vx * 0.45; }
       if (c.y < B.ceil && c.vy < 0) { c.y = B.ceil; c.vy = -c.vy * 0.45; }
+      if (Nest.gifts && Nest.gifts.hitsBody && Nest.gifts.hitsBody(c.x, c.y, 2.0) && Nest.gifts.feedCookie(c.x, c.y)) {
+        floor.splice(i, 1);
+        save();
+        continue;
+      }
 
       let surf = null;
       if (c.vy > 0) {
