@@ -158,7 +158,7 @@
   }
 
   function draw(ctx, im, x, y, strength = 1, alpha = 1) {
-    if (alpha <= 0.01) return;
+    if (!im || alpha <= 0.01) return;
     const prev = ctx.globalAlpha;
     ctx.globalAlpha = prev * alpha;
     ctx.drawImage(lit(im, x + im.width / 2, y + im.height / 2, strength), x, y);

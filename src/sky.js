@@ -170,7 +170,11 @@
       const p = meteor.t / METEOR_SEC;
       const x0 = 13 - Math.floor(p * 10);
       const y0 = Math.floor(p * 7);
-      if (y0 < 14) bctx.drawImage(Nest.img.sky_meteor, x0, y0);
+      if (y0 < 14) {
+        bctx.globalAlpha = p > 0.78 ? Math.max(0, (1 - p) / 0.22) : 1;
+        bctx.drawImage(Nest.img.sky_meteor, x0, y0);
+        bctx.globalAlpha = 1;
+      }
     }
 
     // 日月轨迹。

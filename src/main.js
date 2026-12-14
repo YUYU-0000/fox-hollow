@@ -13,6 +13,7 @@
   Nest.hand.onCancel(() => Nest.food.cancelCarry());
   Nest.hand.addHandles(fox, Nest.food.handles, Nest.book.handle, Nest.camera.handle, () => Nest.food.cookieHandles());
   Nest.hand.onClick((x, y) => Nest.gifts.click(x, y));
+  Nest.hand.onClick((x, y) => Nest.ambient.click(x, y));
   Nest.hand.onClick((x, y) => Nest.room.click(x, y));
   Nest.food.feedAt = (x, y) => Nest.gifts.feedCookie(x, y) || fox.takeCookie(x, y);
 
@@ -97,7 +98,7 @@
     let last = performance.now();
     requestAnimationFrame(function frame(now) {
       try {
-        update(Math.min(0.1, (now - last) / 1000));
+        update(Math.max(0, Math.min(0.1, (now - last) / 1000)));
         render();
       } catch (e) {
         Nest.log.error(e);

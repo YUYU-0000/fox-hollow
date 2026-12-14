@@ -249,7 +249,7 @@
       const { ix, iy } = pos;
       const im = kind === 'ghost' ? ghostFrame(e) : pos.im;
       const vis = Math.min(1, (p - 0.15) / 0.85);
-      const alpha = vis * (kind === 'ghost' ? (e.eat ? 0.90 : 0.82) : 1);
+      const alpha = vis * (kind === 'ghost' ? 0.92 : 1);
       const strength = SELF_LIT.includes(kind) ? 0.30 : (kind === 'ghost' ? 0.80 : 1);
       // 裁切在盒口上沿防止彩蛋穿出礼盒正面。
       ctx.save();

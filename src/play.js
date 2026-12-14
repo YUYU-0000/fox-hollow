@@ -207,7 +207,7 @@
       }
     }
 
-    // 追扑松针。
+    // 追扑松针并在扑到时将其拍散。
     chaseNeedle() {
       const n = Nest.ambient.chaseTarget();
       this.goTo(clamp(n.x - 8, 76, 102), 72, this.guard(() => {
@@ -215,7 +215,11 @@
         this.play([
           { img: 'sniff_0', d: 0.45, sq: 1.2, fn: () => this.emote('exclaim') },
           { img: 'walk_1', d: 0.36, vx: this.face * 12, dy: (t) => Math.sin((Math.PI * t) / 0.36) * 4.2 },
-          { img: 'sit_2', d: 0.55, sq: 1.6, fn: () => { Nest.fx.dust(this.x, this.floor, 3); this.emote('question'); } },
+          { img: 'sit_2', d: 0.55, sq: 1.6, fn: () => {
+            Nest.ambient.scatter(n);
+            Nest.fx.dust(this.x, this.floor, 3);
+            this.emote('question');
+          } },
           { img: 'sit_0', d: 0.25 },
         ]);
       }));

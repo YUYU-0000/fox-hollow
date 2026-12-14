@@ -7,6 +7,11 @@
   const cvs = document.getElementById('room');
   const onEdge = Nest.onEdge;
   let draggingWin = false;
+  const releaseWin = () => {
+    if (!draggingWin) return;
+    draggingWin = false;
+    desk.release();
+  };
   cvs.addEventListener('pointerdown', (ev) => {
     if (ev.button !== 0 || !onEdge(ev)) return;
     Nest.hand.cancel();
@@ -18,11 +23,10 @@
     if (draggingWin) desk.drag(ev.screenX, ev.screenY);
     else cvs.classList.toggle('edge', onEdge(ev));
   });
-  cvs.addEventListener('lostpointercapture', () => {
-    if (!draggingWin) return;
-    draggingWin = false;
-    desk.release();
-  });
+  cvs.addEventListener('pointerup', releaseWin);
+  cvs.addEventListener('pointercancel', releaseWin);
+  cvs.addEventListener('lostpointercapture', releaseWin);
+  window.addEventListener('blur', releaseWin);
 
   const menu = document.getElementById('menu');
   const mPin = document.getElementById('mPin');

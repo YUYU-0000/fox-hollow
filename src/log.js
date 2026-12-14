@@ -5,7 +5,8 @@
   const FINE = ['sleep', 'held'];
 
   const store = Nest.store(KEY);
-  let list = store.load() || [];
+  const raw = store.load();
+  let list = Array.isArray(raw) ? raw : [];
   const save = () => store.save(list);
 
   const pad = (n) => String(n).padStart(2, '0');

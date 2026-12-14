@@ -99,6 +99,7 @@
   const cvs = document.getElementById('room');
   const toCanvas = (ev) => {
     const r = cvs.getBoundingClientRect();
+    if (!r.width || !r.height) return [hand.x, hand.y];
     return [(ev.clientX - r.left) * 120 / r.width, (ev.clientY - r.top) * 90 / r.height];
   };
   cvs.addEventListener('pointerdown', (ev) => {
@@ -110,11 +111,13 @@
   cvs.addEventListener('pointermove', (ev) => hand.move(...toCanvas(ev)));
   cvs.addEventListener('pointerup', (ev) => {
     if (ev.button !== 0) return;
-    if (downId === ev.pointerId) downId = null;
+    if (downId !== null && ev.pointerId !== downId) return;
+    downId = null;
     hand.up();
   });
   cvs.addEventListener('pointercancel', (ev) => {
-    if (downId === ev.pointerId) downId = null;
+    if (downId !== null && ev.pointerId !== downId) return;
+    downId = null;
     hand.cancel();
   });
   cvs.addEventListener('lostpointercapture', (ev) => {

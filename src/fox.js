@@ -282,7 +282,8 @@
     }
 
     updateAct(dt) {
-      const s = this.steps[this.si];
+      const s = this.steps && this.steps[this.si];
+      if (!s) { this.idle(); return; }
       this.st += dt;
       if (s.vx) this.x = clamp(this.x + s.vx * dt, X_MIN, X_MAX);
       if (s.dy) this.lift = Math.max(0, s.dy(this.st));

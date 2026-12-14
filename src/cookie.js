@@ -85,10 +85,11 @@
 
   // 恢复存档曲奇并分离旧存档中的重叠坐标。
   function loadSaved(savedFloor) {
-    for (const [x, y] of (savedFloor || []).slice(-MAX_FLOOR)) {
-      const cx0 = clampX(x);
+    for (const entry of (Array.isArray(savedFloor) ? savedFloor : []).slice(-MAX_FLOOR)) {
+      if (!Array.isArray(entry) || !Number.isFinite(+entry[0]) || !Number.isFinite(+entry[1])) continue;
+      const cx0 = clampX(+entry[0]), y = +entry[1];
       const elev = P.surfaceYAt(cx0, y + 1, true);
-      let cx = elev === B.winSill.top ? clamp(cx0, B.winSill.x0 + 1, B.winSill.x1 - 1) : cx0;
+      const cx = elev === B.winSill.top ? clamp(cx0, B.winSill.x0 + 1, B.winSill.x1 - 1) : cx0;
       const cy = elev != null ? elev - 1 : clamp(y, P.floorMinAt(cx, 1.5), B.floorMax - 1);
       const c = create(cx, cy, 0, 0, true);
       if (findOverlap(c, c.x, c.y)) {

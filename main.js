@@ -1,4 +1,4 @@
-// Electron 主进程，含窗口，置顶，拖动，菜单，自启和更新。
+// Electron 主进程窗口与系统功能模块。
 const { app, BrowserWindow, ipcMain, screen, powerMonitor, clipboard, net } = require('electron');
 const { execFile } = require('child_process');
 const path = require('path');
@@ -9,7 +9,7 @@ const os = require('os');
 const APP_ID = 'fox-hollow.v1';
 if (process.platform === 'win32') app.setAppUserModelId(APP_ID);
 
-// 窗口尺寸，画面 288x216 加外框。
+// 窗口画布与外框尺寸。
 const W = 288 + 8;
 const H = 216 + 8;
 
@@ -111,11 +111,12 @@ function watchScreen() {
 // 窗口边缘拖动。
 let grab = null;
 ipcMain.on('win:grab', (_e, sx, sy) => {
+  if (!win || win.isDestroyed()) return;
   const [x, y] = win.getPosition();
   grab = { sx, sy, x, y };
 });
 ipcMain.on('win:drag', (_e, sx, sy) => {
-  if (!grab) return;
+  if (!grab || !win || win.isDestroyed()) return;
   win.setBounds({
     x: Math.round(grab.x + sx - grab.sx),
     y: Math.round(grab.y + sy - grab.sy),
@@ -126,6 +127,7 @@ ipcMain.on('win:drag', (_e, sx, sy) => {
 ipcMain.on('win:release', () => {
   if (!grab) return;
   grab = null;
+  if (!win || win.isDestroyed()) return;
   const [x, y] = win.getPosition();
   savePrefs({ x, y });
 });
@@ -140,7 +142,7 @@ ipcMain.handle('win:togglePin', () => {
 ipcMain.on('app:quit', () => app.quit());
 ipcMain.handle('app:copy', (_e, text) => { clipboard.writeText(String(text)); return true; });
 
-// 开机自启，首次默认打开并同步路径。
+// 开机自启同步。
 const login = () => ({ path: process.execPath, args: [__dirname] });
 function setAutoStart(on) {
   app.setLoginItemSettings({ ...login(), openAtLogin: on });
@@ -156,7 +158,7 @@ ipcMain.handle('app:toggleAutoStart', () => {
   return on;
 });
 
-// 在线更新，下载最新代码包覆盖并重启。
+// 在线下载并覆盖更新代码包。
 const ZIP_URL = 'https://codeload.github.com/YUYU-0000/fox-hollow/zip/refs/heads/main';
 const quote = (s) => `'${s.replace(/'/g, "''")}'`;
 function powershell(cmd) {

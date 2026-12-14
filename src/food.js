@@ -40,11 +40,15 @@
 
   const saved = store.load();
   if (saved && Array.isArray(saved.mug) && Array.isArray(saved.plate)) {
-    [mug.x, mug.y, mug.level] = saved.mug;
-    [plate.x, plate.y, plate.cookies] = saved.plate;
+    const [mx, my, ml] = saved.mug;
+    const [px, py, pc] = saved.plate;
+    if (Number.isFinite(+mx) && Number.isFinite(+my)) { mug.x = +mx; mug.y = +my; }
+    if (Number.isFinite(+ml)) mug.level = clamp(Math.round(+ml), 0, 2);
+    if (Number.isFinite(+px) && Number.isFinite(+py)) { plate.x = +px; plate.y = +py; }
+    if (Number.isFinite(+pc)) plate.cookies = clamp(Math.round(+pc), 0, 3);
     for (const it of items) P.clampSaved(it);
     C.loadSaved(saved.floor);
-    food.refillDay = saved.refillDay || 0;
+    food.refillDay = Number.isFinite(+saved.refillDay) ? +saved.refillDay : 0;
   }
 
   // 餐具操作接口。

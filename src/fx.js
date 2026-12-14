@@ -113,7 +113,7 @@
         const dy = Math.round(p.y + (p.dy || 0));
         if (p.lit && Nest.light) Nest.light.draw(ctx, im, dx, dy, 1, a);
         else { ctx.globalAlpha = a; ctx.drawImage(im, dx, dy); }
-      } else {
+      } else if (p.color) {
         ctx.globalAlpha = a;
         ctx.fillStyle = p.lit && Nest.light ? Nest.light.tint(p.color, p.x, p.y) : p.color;
         ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1);
