@@ -1,4 +1,4 @@
-// Electron 主进程窗口与系统功能模块。
+// Electron 主进程与系统功能模块。
 const { app, BrowserWindow, ipcMain, screen, powerMonitor, clipboard, net } = require('electron');
 const { execFile } = require('child_process');
 const path = require('path');
@@ -15,7 +15,7 @@ const H = 216 + 8;
 
 let win = null;
 
-// 窗口位置与置顶偏好。
+// 窗口位置偏好。
 const prefsFile = () => path.join(app.getPath('userData'), 'window.json');
 function loadPrefs() {
   try { return JSON.parse(fs.readFileSync(prefsFile(), 'utf8')); } catch { return {}; }
@@ -24,7 +24,7 @@ function savePrefs(patch) {
   try { fs.writeFileSync(prefsFile(), JSON.stringify({ ...loadPrefs(), ...patch })); } catch {}
 }
 
-// 屏幕范围与默认右下角位置。
+// 屏幕范围与默认位置。
 function corner() {
   const { workArea: a } = screen.getPrimaryDisplay();
   return { x: a.x + a.width - W - 24, y: a.y + a.height - H - 24 };
@@ -98,7 +98,7 @@ function createWindow() {
 }
 ipcMain.on('app:ready', () => reveal(true));
 
-// 休眠恢复与显示器变动监听。
+// 休眠与显示器监听。
 function watchScreen() {
   const later = () => setTimeout(() => reveal(false), 1000);
   powerMonitor.on('resume', later);
@@ -158,7 +158,7 @@ ipcMain.handle('app:toggleAutoStart', () => {
   return on;
 });
 
-// 在线下载并覆盖更新代码包。
+// 在线更新代码包。
 const ZIP_URL = 'https://codeload.github.com/YUYU-0000/fox-hollow/zip/refs/heads/main';
 const quote = (s) => `'${s.replace(/'/g, "''")}'`;
 function powershell(cmd) {
